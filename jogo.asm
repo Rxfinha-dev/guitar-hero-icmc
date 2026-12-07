@@ -76,6 +76,8 @@
 ;
 ;==============================================================================
 
+; Os dados vem antes do codigo e o processador comeca a executar no endereco 0:
+; sem este salto ele tentaria executar as variaveis como se fossem instrucoes.
 jmp main
 
 ;==============================================================================
@@ -83,23 +85,28 @@ jmp main
 ;==============================================================================
 
 velocidade : var #1             ; nivel de velocidade escolhido no menu (1..9)
-static velocidade + #0, #5
+static velocidade + #0, #5      ; nivel 5 = meio da escala: jogavel para quem nunca jogou
 
+; Fica fora do IniciaJogo de proposito (como a velocidade): ao jogar de novo, o menu
+; volta com a ultima escolha do jogador.
 musicaSel : var #1              ; musica escolhida no menu (0 = primeira da lista)
+; Guardados uma vez no inicio da partida para nao refazer a busca na tabela todo frame.
 musicaAtual : var #1            ; endereco do mapa da musica em jogo = tabMusicas[musicaSel]
 ondaMelodia : var #1            ; forma de onda da musica em jogo = tabOndas[musicaSel]
                                 ; (0 seno, 1 quadrada, 2 triangular, 3 dente de serra)
 
 pontos : var #1                 ; pontuacao (16 bits: ate' ~1600 notas, todas no x4)
-combo : var #1                  ; acertos seguidos
-comboMax : var #1               ; maior combo da partida
+combo : var #1                  ; acertos seguidos; e' ele que define o multiplicador
+comboMax : var #1               ; maior combo da partida: o combo zera no erro, e a tela final precisa do recorde
 mult : var #1                   ; multiplicador de pontos (1..4)
-acertos : var #1
+acertos : var #1                ; numerador da precisao (tela final)
 erros : var #1                  ; notas perdidas + teclas apertadas sem nota
-totalNotas : var #1             ; notas que ja surgiram na tela
-hudSujo : var #1                ; 1 = placar mudou e precisa ser redesenhado
+totalNotas : var #1             ; notas que ja surgiram na tela: denominador da precisao
+hudSujo : var #1                ; 1 = placar mudou. Evita redesenhar os 15 digitos em todo frame
 
-frame : var #1                  ; contador de frames desde o inicio da musica
+frame : var #1                  ; contador de frames = posicao na musica (indice no mapa)
+; Sao dois "fins" separados porque a nota nasce 22 frames antes de soar: quando a
+; ultima nota surge, ainda falta ela descer e tocar.
 spawnAcabou : var #1            ; 1 = todas as notas da musica ja surgiram
 musicaAcabou : var #1           ; 1 = a ultima nota ja chegou no alvo
 fimContador : var #1            ; frames que faltam para a tela de fim de jogo
@@ -109,6 +116,10 @@ notasNoMeio : var #1            ; 1 = notas desenhadas meia linha abaixo (2a met
 alvoTimer : var #4              ; frames ate o alvo de cada pista voltar ao normal
                                 ; (depois de uma faisca ou de um preenchimento)
 
+; Por que 16 slots: uma nota vive 25 frames (linhas 3 a 27) e a musica mais cheia chega
+; a 9 notas ao mesmo tempo. 16 sobra, inclusive para musicas novas mais densas.
+; Por que 0 = livre: nenhuma nota passa pela linha 0 (e' a moldura), entao o proprio Y
+; indica se o slot esta em uso e nao precisamos de um vetor "ativa".
 ; Notas ativas na tela: 16 "slots" em vetores paralelos.
 ; notaY[i] = linha da nota (0 = slot livre); notaPista[i] = pista 0..3
 notaY : var #16
@@ -118,6 +129,8 @@ notaPista : var #16
 ; 2. TABELAS
 ;==============================================================================
 
+; As pistas ficam no meio da tela, com os paineis de texto dos lados. O passo e' 4:
+; 3 colunas da nota + 1 da divisoria.
 ; Coluna onde comeca cada pista (cada nota ocupa 3 colunas)
 pistaX : var #4
 static pistaX + #0, #12
@@ -125,6 +138,7 @@ static pistaX + #1, #16
 static pistaX + #2, #20
 static pistaX + #3, #24
 
+; A cor liga nota, alvo e letra da tecla: o jogador reconhece a pista sem ler.
 ; Cor de cada pista, como no Guitar Hero: verde, vermelho, amarelo, azul
 pistaCor : var #4
 static pistaCor + #0, #512
@@ -132,6 +146,8 @@ static pistaCor + #1, #2304
 static pistaCor + #2, #2816
 static pistaCor + #3, #3072
 
+; Com 1 bit por pista, uma unica palavra do mapa pode pedir varias notas no mesmo
+; frame (acorde).
 ; Bit de cada pista na mascara do mapa da musica
 bitPista : var #4
 static bitPista + #0, #1
@@ -139,6 +155,8 @@ static bitPista + #1, #2
 static bitPista + #2, #4
 static bitPista + #3, #8
 
+; D F J K: dedos medio e indicador de cada mao na posicao normal de digitacao, com as
+; maos separadas, na mesma ordem das pistas (esquerda para a direita).
 ; Teclas do jogo: um par (minuscula, maiuscula) por pista, para funcionar com
 ; Caps Lock. A pista e' a posicao na string dividida por 2.
 teclasPista : string "dDfFjJkK"
@@ -148,6 +166,11 @@ teclasPista : string "dDfFjJkK"
 ; volta do laco externo do EsperaMs executa 5000 instrucoes = exatamente 1 ms.
 ; Por isso a mesma tabela da' o tamanho do Delay E a duracao das notas da musica,
 ; e o som fica sincronizado com as notas na tela.
+; A nota anda 1 linha por frame e percorre 22 linhas ate' o alvo. Tempo de reacao:
+;   nivel 1: 22 x 200 = 4,4 s     nivel 5: 22 x 65 = 1,4 s     nivel 9: 22 x 22 = 0,5 s
+; Cada nivel dura cerca de 3/4 do anterior (e nao um valor fixo a menos), para o salto
+; de dificuldade parecer parecido em toda a escala. A posicao 0 nao e' usada: assim o
+; nivel 1..9 e' o proprio indice. Mudar um valor aqui muda queda E musica juntas.
 tabMsFrame : var #10
 static tabMsFrame + #1, #200
 static tabMsFrame + #2, #150
@@ -161,6 +184,8 @@ static tabMsFrame + #9, #22
 
 ; traduz[c] = palavra final (sprite + cor) da letra minuscula c dos cenarios.
 ; 0 = nao e' sprite (texto comum). Valor = codigo do sprite + cor * 256.
+; 128 posicoes = um lugar para cada caractere: a traducao e' um acesso direto, sem
+; busca. Isso importa porque ela roda 1200 vezes ao desenhar uma tela.
 traduz : var #128
 static traduz + #97, #3595      ; 'a' canto superior esquerdo  (11 + agua)
 static traduz + #98, #3596      ; 'b' canto superior direito   (12 + agua)
@@ -187,16 +212,24 @@ static traduz + #120, #2374     ; 'x' letra F vermelha         (70 + vermelho)
 static traduz + #121, #2890     ; 'y' letra J amarela          (74 + amarelo)
 static traduz + #122, #3147     ; 'z' letra K azul             (75 + azul)
 
+; Todas com 15 caracteres: uma mensagem nova cobre a anterior por inteiro.
 ; Mensagens da linha 28 (exatamente 15 caracteres: a largura das pistas)
 msgPerfeito : string "   PERFEITO!   "
 msgQuase    : string "     QUASE     "
 msgErrou    : string "    ERROU!     "
-msgSemNota  : string "  NADA AQUI!   "
+msgSemNota  : string "  NADA AQUI!   " ; diferente de ERROU!: o jogador apertou sem nota
 tituloJogo  : string "GUITAR HERO ICMC"
 
 ;==============================================================================
 ; 3. DADOS GERADOS (nao edite a mao: rode os scripts de tools/)
 ;==============================================================================
+
+; Como ler o mapa da musica (musicaN), que comanda notas E som:
+;   1 palavra por frame:  bits 3-0 = pistas | bits 9-4 = nota (1..63) | bits 13-10 = duracao
+;   Ex.: 6420 = 6*1024 + 17*16 + 4 -> dura 6 frames, nota 17 (E4), pista J.
+;   Juntar tudo numa palavra garante que a nota da tela e o som nunca se desencontrem.
+;   Frame sem nota vale 0. O fim e' 65535: como uma nota usa so' 14 bits (ate' 16383),
+;   nenhuma nota pode ser confundida com o fim.
 
 ; >>> TELA telaL  (gerado por tools/gera_telas.py a partir de tools/telas/jogo.txt - nao edite a mao)
 telaL00 : string "ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhb"
@@ -212,7 +245,7 @@ telaL09 : string "v          p   p   p   p   p           v"
 telaL10 : string "v TECLAS   p   p   p   p   p MULT      v"
 telaL11 : string "v w x y z  p   p   p   p   p  X1       v"
 telaL12 : string "v          p   p   p   p   p           v"
-telaL13 : string "v ACERTE ASp   p   p   p   p ACERTOS   v"
+telaL13 : string "v ACERTE   p   p   p   p   p ACERTOS   v"
 telaL14 : string "v AS NOTAS p   p   p   p   p  000      v"
 telaL15 : string "v NO ALVO  p   p   p   p   p           v"
 telaL16 : string "v          p   p   p   p   p ERROS     v"
@@ -1675,10 +1708,14 @@ static freqs + #63, #4699		; D8
 ; 4. PROGRAMA PRINCIPAL
 ;==============================================================================
 
+; Voltar para ca' depois do fim permite jogar de novo sem reiniciar o simulador.
 main:
 	call Menu                   ; tela inicial: velocidade e musica; espera ESPACO
 	call IniciaJogo             ; zera o estado e desenha o cenario
 
+; A ordem das chamadas importa: primeiro limpa, depois move, cria e toca. O MoveNotas
+; vem antes do SpawnNotas para a nota nova aparecer na linha 3 (e nao ja na 4), e antes
+; do TocaMelodia para o som sair com a nota ja desenhada no alvo.
 ; Cada volta deste laco e' um frame do jogo.
 LoopJogo:
 	call AtualizaEfeitos        ; apaga mensagens e efeitos vencidos (ANTES de desenhar
@@ -1687,8 +1724,10 @@ LoopJogo:
 	call SpawnNotas             ; cria as notas deste frame no topo das pistas
 	call TocaMelodia            ; toca a nota que esta chegando no alvo (SNDN)
 	call AtualizaHUD            ; redesenha o placar, se mudou
-	call Delay                  ; espera o tempo do frame lendo o teclado
+	call Delay                  ; define o ritmo do jogo; e' tambem a unica hora em que o teclado e' lido
 
+	; Avanca a musica um passo: no proximo frame, SpawnNotas e TocaMelodia leem a palavra
+	; seguinte do mapa.
 	load r0, frame
 	inc r0
 	store frame, r0
@@ -1697,7 +1736,7 @@ LoopJogo:
 	load r0, musicaAcabou
 	loadn r1, #0
 	cmp r0, r1
-	jeq LoopJogo
+	jeq LoopJogo                ; musica ainda tocando: segue o jogo normalmente
 	load r0, fimContador
 	dec r0
 	store fimContador, r0
@@ -1722,12 +1761,15 @@ Menu:
 	loadn r1, #menuL00
 	loadn r3, #0                ; texto em branco
 	call ImprimeCenario
-	loadn r0, #132              ; titulo colorido (linha 3, coluna 12)
+	loadn r0, #132              ; titulo colorido: linha 3, coluna 12 = (40 - 16 letras) / 2, centralizado
 	call DesenhaTitulo
+	; O cenario e' fixo; estas duas linhas mostram a escolha atual (que pode ter vindo da
+	; partida anterior).
 	call MostraVelocidadeMenu
 	call MostraMusicaMenu
 
 	loadn r3, #255
+; Aqui pode travar esperando tecla: nada se mexe no menu. Durante a partida, nao.
 Menu_espera:
 	inchar r0
 	cmp r0, r3
@@ -1735,12 +1777,15 @@ Menu_espera:
 	loadn r1, #' '
 	cmp r0, r1
 	jeq Menu_fim                ; ESPACO: comeca
+	; Aceita m e M: o jogo funciona igual com Caps Lock ligado.
 	loadn r1, #'m'
 	cmp r0, r1
 	jeq Menu_trocaMusica
 	loadn r1, #'M'
 	cmp r0, r1
 	jeq Menu_trocaMusica
+	; So' passa de '1' a '9': outro valor leria fora da tabMsFrame e daria um tempo de frame
+	; invalido.
 	loadn r1, #'1'
 	cmp r0, r1
 	jle Menu_espera             ; menor que '1': ignora
@@ -1750,14 +1795,14 @@ Menu_espera:
 	loadn r1, #'0'
 	sub r0, r0, r1              ; converte o caractere no numero 1..9
 	store velocidade, r0
-	call MostraVelocidadeMenu
+	call MostraVelocidadeMenu   ; resposta imediata na tela para a tecla apertada
 	jmp Menu_espera
 
 Menu_trocaMusica:                   ; proxima musica da lista, voltando para a primeira
 	load r0, musicaSel
 	inc r0
 	load r1, numMusicas
-	mod r0, r0, r1
+	mod r0, r0, r1              ; depois da ultima volta para 0; com o total vindo da tabela, musica nova nao muda o codigo
 	store musicaSel, r0
 	call MostraMusicaMenu
 	jmp Menu_espera
@@ -1778,8 +1823,8 @@ MostraVelocidadeMenu:
 	push r3
 	loadn r0, #855              ; linha 21, coluna 15
 	load r1, velocidade
-	loadn r2, #1                ; 1 digito
-	loadn r3, #2816             ; amarelo
+	loadn r2, #1                ; 1 digito: por isso o nivel maximo e' 9
+	loadn r3, #2816             ; amarelo: o que muda no jogo e' amarelo, o texto fixo e' branco
 	call ImprimeNumero
 	pop r3
 	pop r2
@@ -1800,7 +1845,7 @@ MostraMusicaMenu:
 	loadn r1, #tabNomes
 	add r1, r1, r0
 	loadi r1, r1                ; r1 = endereco do nome da musica
-	loadn r0, #891              ; linha 22, coluna 11
+	loadn r0, #891              ; linha 22, coluna 11: logo depois do rotulo MUSICA:
 	loadn r3, #2816             ; amarelo
 	call ImprimeStrT
 	pop r3
@@ -1813,6 +1858,7 @@ MostraMusicaMenu:
 ;   r0 = posicao na tela
 ;------------------------------------------------------------------------------
 DesenhaTitulo:
+	; Fica fora do texto do cenario porque la' todo texto sai numa cor so' (branco).
 	push r1
 	push r3
 	loadn r1, #tituloJogo
@@ -1831,6 +1877,7 @@ IniciaJogo:
 	push r2
 	push r3
 
+	; Sem isto, a segunda partida comecaria com os pontos, o frame e o fim da anterior.
 	loadn r0, #0
 	store pontos, r0
 	store combo, r0
@@ -1844,13 +1891,14 @@ IniciaJogo:
 	store fimContador, r0
 	store msgTimer, r0
 	store notasNoMeio, r0
-	loadn r0, #1
+	loadn r0, #1                ; multiplicador comeca em 1: com 0, nenhum acerto daria pontos
 	store mult, r0
 
+	; Garante pistas vazias no primeiro frame, qualquer que seja o estado anterior.
 	; libera os 16 slots de notas
 	loadn r0, #notaY
 	loadn r1, #16
-	loadn r2, #0
+	loadn r2, #0                ; 0 = slot livre (e, no laco seguinte, alvo sem efeito)
 IniciaJogo_zeraNotas:
 	storei r0, r2
 	inc r0
@@ -1873,6 +1921,7 @@ IniciaJogo_zeraAlvos:
 	loadn r0, #52               ; titulo colorido (linha 1, coluna 12)
 	call DesenhaTitulo
 
+	; O nivel nao muda durante a partida, entao e' escrito uma vez so' (fora do HUD).
 	; nivel de velocidade no painel esquerdo (linha 19, coluna 9)
 	loadn r0, #769
 	load r1, velocidade
@@ -1910,6 +1959,8 @@ IniciaJogo_nome:
 	dec r2
 	jnz IniciaJogo_nome
 
+	; Forca o primeiro desenho do placar: nada "mudou" ainda, mas os numeros precisam
+	; aparecer em amarelo desde o primeiro frame.
 	loadn r0, #1
 	store hudSujo, r0
 	call AtualizaHUD
@@ -1932,7 +1983,7 @@ MoveNotas:
 	push r4
 
 	loadn r0, #0                ; r0 = slot
-	loadn r4, #16
+	loadn r4, #16               ; percorre todos os slots: as notas ocupam slots fora de ordem
 MoveNotas_laco:
 	loadn r1, #notaY
 	add r1, r1, r0              ; r1 = &notaY[slot]
@@ -1941,9 +1992,11 @@ MoveNotas_laco:
 	cmp r2, r3
 	jeq MoveNotas_prox          ; slot livre
 
-	call ApagaNota              ; apaga na linha atual (antes de mudar Y)
-	inc r2
+	call ApagaNota              ; sem isto a nota deixaria um rastro na pista (e tem que ser antes de mudar Y)
+	inc r2                      ; 1 linha por frame: e' a velocidade de queda; o nivel so' muda o tempo do frame
 	storei r1, r2               ; notaY[slot]++
+	; O alvo e' a linha 25. A 27 fecha uma janela simetrica de 2 linhas (23 a 27): o
+	; atrasado tem a mesma tolerancia do adiantado.
 	loadn r3, #27               ; linha 27 = ultima chance ("QUASE")
 	cmp r2, r3
 	jgr MoveNotas_perdeu        ; passou do alvo sem ser acertada
@@ -1952,8 +2005,8 @@ MoveNotas_laco:
 
 MoveNotas_perdeu:
 	loadn r3, #0
-	storei r1, r3               ; libera o slot
-	call Errou
+	storei r1, r3               ; libera o slot: a nota some e o lugar serve para outra
+	call Errou                  ; nota perdida custa o combo: ficar parado nao compensa
 
 MoveNotas_prox:
 	inc r0
@@ -1984,13 +2037,13 @@ SpawnNotas:
 	load r0, spawnAcabou
 	loadn r1, #0
 	cmp r0, r1
-	jne SpawnNotas_fim          ; a musica ja terminou de soltar notas
+	jne SpawnNotas_fim          ; sem esta trava leria alem do fim do mapa, na memoria da musica seguinte
 
 	load r1, frame
 	load r2, musicaAtual        ; endereco do mapa da musica escolhida
-	add r2, r2, r1
+	add r2, r2, r1              ; mapa + frame: o tempo da musica e' o indice, sem busca
 	loadi r3, r2                ; r3 = palavra do mapa para este frame
-	loadn r4, #65535
+	loadn r4, #65535            ; marcador de fim do mapa
 	cmp r3, r4
 	jne SpawnNotas_mascara
 	loadn r0, #1                ; chegou no marcador de fim
@@ -2009,10 +2062,10 @@ SpawnNotas_laco:
 	loadn r4, #0
 	cmp r1, r4
 	jeq SpawnNotas_prox         ; nao ha nota nesta pista
-	call CriaNota
+	call CriaNota               ; nao para na primeira: o laco segue, e duas pistas no mesmo frame formam acorde
 SpawnNotas_prox:
 	inc r0
-	loadn r4, #4
+	loadn r4, #4                ; 4 pistas
 	cmp r0, r4
 	jne SpawnNotas_laco
 
@@ -2048,19 +2101,23 @@ CriaNota_procura:
 	inc r1
 	cmp r1, r4
 	jne CriaNota_procura
-	jmp CriaNota_fim            ; sem slot livre (nao ocorre: no maximo ~8 notas na tela)
+	jmp CriaNota_fim            ; sem slot livre, a nota e' descartada (nao ocorre: no maximo 9 notas na tela)
 
 CriaNota_achou:
+	; Linha 3 = primeira linha livre abaixo da moldura e do titulo (linhas 0 a 2). Se mudar
+	; aqui, o atraso de 22 do TocaMelodia tem que mudar junto: 22 = 25 - 3.
 	loadn r3, #3                ; linha onde as notas nascem
 	storei r2, r3               ; notaY[slot] = 3
 	loadn r2, #notaPista
 	add r2, r2, r1
 	storei r2, r0               ; notaPista[slot] = pista
+	; Conta so' o que realmente apareceu: a precisao final nao cobra nota que o jogador
+	; nao viu.
 	load r3, totalNotas
 	inc r3
 	store totalNotas, r3
 	mov r0, r1
-	call DesenhaNota
+	call DesenhaNota            ; ja aparece neste frame; senao so' seria vista a partir da linha 4
 
 CriaNota_fim:
 	pop r5
@@ -2080,10 +2137,12 @@ PosicaoNota:
 	push r3
 	push r4
 
+	; A nota guarda linha e pista, nao a posicao pronta: a regra do jogo (janela de acerto)
+	; so' olha a linha, e a conta da tela fica num lugar so'.
 	loadn r3, #notaY
 	add r3, r3, r0
 	loadi r1, r3                ; r1 = linha
-	loadn r4, #40
+	loadn r4, #40               ; 40 colunas por linha da tela
 	mul r1, r1, r4              ; r1 = linha * 40
 
 	loadn r3, #notaPista
@@ -2112,7 +2171,7 @@ DesenhaNota:
 	push r3
 
 	call PosicaoNota            ; r1 = posicao, r2 = cor
-	loadn r3, #1                ; sprites NOTA_ESQ, NOTA_MEIO, NOTA_DIR (1, 2, 3)
+	loadn r3, #1                ; sprites 1, 2, 3: a mesma arte serve as 4 pistas, porque a cor e' somada
 	add r3, r3, r2
 	call Desenha3
 
@@ -2138,6 +2197,8 @@ ApagaNota:
 	mov r0, r1
 	call Restaura3
 
+	; Uma nota em meia linha suja duas linhas da tela; apagar so' uma deixaria metade dela
+	; parada na pista.
 	load r2, notasNoMeio
 	loadn r3, #0
 	cmp r2, r3
@@ -2169,6 +2230,8 @@ DesenhaNotaMeia:
 	push r4
 
 	call PosicaoNota            ; r1 = posicao, r2 = cor
+	; Um caractere nao pode ser desenhado "entre" duas linhas. O deslocamento de 4 pixels e'
+	; simulado com sprites proprios, cada um com metade da nota.
 	loadn r3, #21               ; parte de cima da nota (sprites 21, 22, 23)
 	add r3, r3, r2
 	call Desenha3
@@ -2207,6 +2270,7 @@ MeioPasso_laco:
 	loadn r3, #0
 	cmp r2, r3
 	jeq MeioPasso_prox          ; slot livre
+	; Na linha 27, meia linha abaixo invadiria a 28 e estragaria a mensagem PERFEITO!/ERROU!
 	loadn r3, #27
 	cmp r2, r3
 	jeg MeioPasso_prox          ; linha 27 fica inteira (a 28 e' das mensagens)
@@ -2218,7 +2282,7 @@ MeioPasso_prox:
 	jne MeioPasso_laco
 
 	loadn r0, #1
-	store notasNoMeio, r0
+	store notasNoMeio, r0       ; avisa o ApagaNota de que agora cada nota ocupa duas linhas
 
 	pop r4
 	pop r3
@@ -2245,12 +2309,14 @@ TocaMelodia:
 	load r0, musicaAcabou
 	loadn r1, #0
 	cmp r0, r1
-	jne TocaMelodia_fim
+	jne TocaMelodia_fim         ; musica terminou: sem isto leria alem do fim do mapa e tocaria lixo
 
+	; O som acompanha a musica, nao a tecla: a melodia toca mesmo se o jogador errar, e
+	; serve de guia para o momento de apertar.
 	load r0, frame
 	loadn r1, #22               ; atraso entre nascer (linha 3) e chegar ao alvo (linha 25)
 	cmp r0, r1
-	jle TocaMelodia_fim         ; frame < 22: nenhuma nota chegou ainda
+	jle TocaMelodia_fim         ; ainda nao chegou nota no alvo (e SUB negativo viraria 0, tocando a 1a nota sem parar)
 	sub r0, r0, r1              ; r0 = indice no mapa = frame - 22
 	load r1, musicaAtual
 	add r1, r1, r0
@@ -2261,6 +2327,8 @@ TocaMelodia:
 	jne TocaMelodia_nota
 	loadn r0, #1                ; a ultima nota ja passou pelo alvo
 	store musicaAcabou, r0
+	; A ultima nota pode estar ainda na linha 26: faltam 2 frames para ela sair da janela
+	; (linha 28) e contar como erro. Com 4 ha' folga, e a tela final nao corta a ultima chance.
 	loadn r0, #4                ; mais 4 frames para as ultimas notas sairem da tela
 	store fimContador, r0
 	jmp TocaMelodia_fim
@@ -2273,18 +2341,22 @@ TocaMelodia_nota:
 	div r2, r2, r3              ; r2 = duracao em frames (bits 13-10)
 	loadn r3, #0
 	cmp r0, r3
-	jeq TocaMelodia_fim         ; indice 0: nenhuma nota neste frame
+	jeq TocaMelodia_fim         ; indice 0 = nada a tocar; a nota anterior continua soando ate' acabar a duracao dela
 
 	loadn r1, #freqs
 	add r1, r1, r0
-	loadi r0, r1                ; r0 = frequencia (Hz)
+	loadi r0, r1                ; Hz prontos na tabela: o processador nao tem ponto flutuante para calcular as notas
 
+	; Duracao em frames x ms do frame: no nivel rapido as notas tambem encurtam, e a musica
+	; acelera junto com a queda em vez de embolar.
 	load r3, velocidade
 	loadn r1, #tabMsFrame
 	add r1, r1, r3
 	loadi r1, r1                ; r1 = duracao de um frame (ms)
 	mul r1, r1, r2              ; r1 = duracao da nota (ms)
 
+	; A onda e' o timbre da musica: quadrada soa como videogame antigo, triangular e' mais
+	; suave (usada na Ode a Alegria).
 	load r2, ondaMelodia        ; r2 = forma de onda
 	sndn r0, r1, r2             ; NOVA INSTRUCAO: inicia a nota e segue em frente
 
@@ -2308,9 +2380,10 @@ Delay:
 	loadn r1, #tabMsFrame
 	add r1, r1, r2
 	loadi r2, r1                ; r2 = ms do frame
+	; Duas metades = dois desenhos por frame, sem mexer na duracao total.
 	loadn r3, #2
 	div r1, r2, r3              ; r1 = primeira metade
-	sub r2, r2, r1              ; r2 = segunda metade (o resto)
+	sub r2, r2, r1              ; o resto, e nao outra divisao: 65 = 32 + 33; 32 + 32 perderia 1 ms por frame
 
 	push r2
 	mov r2, r1
@@ -2337,13 +2410,17 @@ EsperaMs:
 	push r2
 	push r3
 
+	; Esperar lendo o teclado (e nao num laco vazio) e' o que faz a tecla responder na hora:
+	; no nivel 1, ler uma vez por frame atrasaria a resposta em ate' 200 ms.
 	loadn r3, #255              ; valor do INCHAR sem tecla
 EsperaMs_externo:
-	loadn r1, #1000
+	loadn r1, #1000             ; 1000 voltas x 5 instrucoes = 5000 instrucoes = 1 ms a 5 MHz
 EsperaMs_interno:
 	inchar r0
 	cmp r0, r3
 	jeq EsperaMs_semTecla
+	; Tratar a tecla gasta instrucoes a mais, mas sao poucas centenas ou milhares: menos
+	; de 1 ms por tecla, imperceptivel no ritmo.
 	call ProcessaTecla
 EsperaMs_semTecla:
 	dec r1
@@ -2368,7 +2445,7 @@ ProcessaTecla:
 	push r3
 
 	loadn r1, #0                ; r1 = posicao na tabela
-	loadn r2, #8                ; 8 teclas
+	loadn r2, #8                ; 4 pistas x 2 (minuscula e maiuscula)
 ProcessaTecla_laco:
 	loadn r3, #teclasPista
 	add r3, r3, r1
@@ -2378,11 +2455,11 @@ ProcessaTecla_laco:
 	inc r1
 	cmp r1, r2
 	jne ProcessaTecla_laco
-	jmp ProcessaTecla_fim       ; nao e' tecla do jogo
+	jmp ProcessaTecla_fim       ; tecla que nao e' do jogo nao conta como erro: esbarrar no teclado nao quebra o combo
 
 ProcessaTecla_achou:
 	loadn r3, #2
-	div r0, r1, r3              ; r0 = pista
+	div r0, r1, r3              ; posicoes 0,1 -> pista 0; 2,3 -> pista 1...: por isso as teclas estao em pares
 	call TentaAcerto
 
 ProcessaTecla_fim:
@@ -2408,7 +2485,10 @@ TentaAcerto:
 	push r5
 	push r6
 
-	loadn r2, #255              ; r2 = slot escolhido (255 = nenhum)
+	loadn r2, #255              ; slot escolhido; 255 = nenhum (os slots vao de 0 a 15, entao nunca confunde)
+	; Comecar em 22 resolve tres testes de uma vez: descarta slot livre (Y = 0), nota ainda
+	; longe (Y <= 22) e, conforme r3 sobe, nota mais alta que a ja escolhida. O limite de
+	; baixo nao precisa de teste: o MoveNotas ja elimina quem passa da linha 27.
 	loadn r3, #22               ; r3 = linha a superar: comeca logo acima da janela
 	loadn r1, #0                ; r1 = slot
 	loadn r4, #16
@@ -2424,7 +2504,7 @@ TentaAcerto_laco:
 	cmp r5, r0
 	jne TentaAcerto_prox        ; nota de outra pista
 	mov r2, r1
-	mov r3, r6
+	mov r3, r6                  ; sobe a regua: daqui em diante so' vale nota mais baixa que esta
 TentaAcerto_prox:
 	inc r1
 	cmp r1, r4
@@ -2439,6 +2519,7 @@ TentaAcerto_prox:
 	jmp TentaAcerto_fim
 
 TentaAcerto_semNota:
+	; Punir tecla sem nota impede o truque de apertar tudo sem parar para acertar sempre.
 	call AcendePressionado      ; alvo da pista preenchido na cor dela
 	loadn r1, #msgSemNota
 	call QuebraCombo
@@ -2465,32 +2546,36 @@ Acertou:
 	push r4
 
 	mov r0, r1
-	call ApagaNota
+	call ApagaNota              ; a nota some na hora: e' a confirmacao visual do acerto
 	loadn r3, #notaY
 	add r3, r3, r1
 	loadn r4, #0
-	storei r3, r4               ; libera o slot
+	storei r3, r4               ; libera o slot: a mesma nota nao pode ser acertada duas vezes nem virar erro
 	loadn r3, #notaPista
 	add r3, r3, r1
 	loadi r0, r3                ; r0 = pista da nota
 	call AcendeFaisca
 
+	; Folga de 1 linha para cada lado: PERFEITO vale por 3 frames (195 ms no nivel 5, 66 ms
+	; no 9). Exigir so' a linha 25 daria 65 ms no nivel 5, dificil demais para iniciantes.
 	loadn r4, #24
 	cmp r2, r4
 	jle Acertou_quase           ; linha 23
 	loadn r4, #26
 	cmp r2, r4
 	jgr Acertou_quase           ; linha 27
-	loadn r3, #10               ; linhas 24..26: 10 pontos
+	loadn r3, #10               ; PERFEITO: 10 pontos
 	loadn r1, #msgPerfeito
 	loadn r2, #2560             ; verde-limao
 	jmp Acertou_pontua
 Acertou_quase:
-	loadn r3, #5                ; 2 linhas fora: 5 pontos
+	loadn r3, #5                ; QUASE: metade, para a precisao valer a pena, mas o combo continua
 	loadn r1, #msgQuase
 	loadn r2, #512              ; verde
 Acertou_pontua:
 	call MostraMensagem         ; r1 = mensagem, r2 = cor
+	; Usa o multiplicador de ANTES deste acerto: o 10o acerto seguido ainda vale x1, e o x2
+	; comeca no 11o.
 	load r4, mult
 	mul r3, r3, r4
 	load r4, pontos
@@ -2503,11 +2588,13 @@ Acertou_pontua:
 	store combo, r4
 	load r3, comboMax
 	cmp r4, r3
-	jel Acertou_semRecorde      ; combo <= comboMax
+	jel Acertou_semRecorde      ; combo <= comboMax: nao e' recorde
 	store comboMax, r4
 Acertou_semRecorde:
 
 	; multiplicador = 1 + combo / 10, no maximo 4
+	; A cada 10 acertos a recompensa sobe. O limite x4 (30 seguidos) evita que um combo longo
+	; decida tudo e mantem a pontuacao dentro de 16 bits: 40 pontos x 1600 notas = 64000.
 	loadn r3, #10
 	div r4, r4, r3
 	inc r4
@@ -2522,7 +2609,7 @@ Acertou_multOk:
 	inc r4
 	store acertos, r4
 	loadn r4, #1
-	store hudSujo, r4
+	store hudSujo, r4           ; o placar e' redesenhado no proximo frame, nao aqui: a tecla e' tratada mais rapido
 
 	pop r4
 	pop r3
@@ -2550,16 +2637,17 @@ QuebraCombo:
 	push r0
 	push r2
 
+	; Erro nao tira pontos: a punicao e' perder o multiplicador e ter que reconstrui-lo.
 	loadn r0, #0
 	store combo, r0
 	loadn r0, #1
-	store mult, r0
+	store mult, r0              ; volta para x1, nao para 0
 	load r0, erros
 	inc r0
 	store erros, r0
 	loadn r0, #1
 	store hudSujo, r0
-	loadn r2, #2304             ; vermelho
+	loadn r2, #2304             ; vermelho = erro; os acertos usam tons de verde
 	call MostraMensagem
 
 	pop r2
@@ -2577,10 +2665,10 @@ MostraMensagem:
 	push r3
 
 	call ApagaMensagem
-	loadn r0, #1132             ; linha 28, coluna 12
+	loadn r0, #1132             ; linha 28, coluna 12: perto do alvo, onde o jogador ja esta olhando
 	mov r3, r2
 	call ImprimeStrT
-	loadn r3, #12
+	loadn r3, #12               ; 12 frames (0,8 s no nivel 5): da' para ler; mensagem nova reinicia a contagem
 	store msgTimer, r3
 
 	pop r3
@@ -2594,9 +2682,9 @@ ApagaMensagem:
 	push r0
 	push r1
 	loadn r0, #1132
-	loadn r1, #1147
+	loadn r1, #1147             ; 1132 + 15 caracteres
 ApagaMensagem_laco:
-	call RestauraCenario
+	call RestauraCenario        ; restaura em vez de escrever espacos: as divisorias das pistas reaparecem
 	inc r0
 	cmp r0, r1
 	jne ApagaMensagem_laco
@@ -2617,14 +2705,14 @@ AcendeFaisca:
 
 	call RestauraAlvo           ; tira um eventual preenchimento
 	call PosicaoAlvo            ; r1 = posicao, r2 = cor
-	inc r1                      ; centro do alvo
+	inc r1                      ; centro do alvo: so' 1 dos 3 caracteres muda, e o contorno do alvo continua visivel
 	loadn r3, #17               ; sprite FAISCA
 	add r3, r3, r2
 	outchar r3, r1
 
 	loadn r1, #alvoTimer
 	add r1, r1, r0
-	loadn r2, #4
+	loadn r2, #4                ; 4 frames (260 ms no nivel 5): um flash curto, que some antes de atrapalhar
 	storei r1, r2
 
 	pop r3
@@ -2649,7 +2737,7 @@ AcendePressionado:
 
 	loadn r1, #alvoTimer
 	add r1, r1, r0
-	loadn r2, #3
+	loadn r2, #3                ; 3 frames, menos que a faisca: e' so' um aviso de que a tecla foi lida
 	storei r1, r2
 
 	pop r3
@@ -2666,7 +2754,7 @@ PosicaoAlvo:
 	loadn r1, #pistaX
 	add r1, r1, r0
 	loadi r1, r1
-	loadn r2, #1000             ; linha 25 * 40
+	loadn r2, #1000             ; linha 25 * 40. Alvo perto do fim da tela = mais tempo para ver a nota chegar
 	add r1, r1, r2
 	loadn r2, #pistaCor
 	add r2, r2, r0
@@ -2705,12 +2793,14 @@ AtualizaEfeitos:
 	load r0, msgTimer
 	loadn r1, #0
 	cmp r0, r1
-	jeq AtualizaEfeitos_alvos
+	jeq AtualizaEfeitos_alvos   ; 0 = nao ha mensagem; decrementar daqui faria o contador sair do zero
 	dec r0
 	store msgTimer, r0
 	jnz AtualizaEfeitos_alvos
 	call ApagaMensagem
 
+; Um contador por pista: acertar duas pistas quase juntas mostra dois efeitos que
+; somem cada um no seu tempo.
 AtualizaEfeitos_alvos:
 	loadn r0, #0                ; r0 = pista
 	loadn r3, #4
@@ -2750,16 +2840,16 @@ AtualizaHUD:
 	loadn r1, #0
 	cmp r0, r1
 	jeq AtualizaHUD_fim
-	store hudSujo, r1
+	store hudSujo, r1           ; ja vai ser desenhado: baixa o aviso ate' a proxima mudanca
 
 	loadn r3, #2816             ; amarelo
 	loadn r0, #230              ; PONTOS  (linha 5, coluna 30)
 	load r1, pontos
-	loadn r2, #5
+	loadn r2, #5                ; 5 digitos: o maior valor de 16 bits (65535) cabe
 	call ImprimeNumero
 	loadn r0, #350              ; COMBO   (linha 8, coluna 30)
 	load r1, combo
-	loadn r2, #3
+	loadn r2, #3                ; 3 digitos: a maior musica tem 948 notas
 	call ImprimeNumero
 	loadn r0, #471              ; MULT    (linha 11, coluna 31, depois do 'X')
 	load r1, mult
@@ -2794,6 +2884,7 @@ TelaFim:
 	push r4
 	push r5
 
+	; A caixa e' desenhada por cima do jogo, centralizada nas pistas: (40 - 22) / 2 = coluna 9.
 	loadn r0, #369              ; linha 9, coluna 9
 	loadn r1, #fimL00
 	loadn r2, #11               ; linhas da caixa
@@ -2808,29 +2899,30 @@ TelaFim_caixa:
 	jnz TelaFim_caixa
 
 	loadn r3, #2816             ; numeros em amarelo
-	loadn r0, #543              ; pontos
+	loadn r0, #543              ; pontos (linha 13, coluna 23)
 	load r1, pontos
 	loadn r2, #5
 	call ImprimeNumero
-	loadn r0, #581              ; acertos
+	loadn r0, #581              ; acertos (linha 14, coluna 21)
 	load r1, acertos
 	loadn r2, #3
 	call ImprimeNumero
-	loadn r0, #585              ; total de notas
+	loadn r0, #585              ; total de notas (linha 14, coluna 25, depois da '/'); r2 continua 3 digitos
 	load r1, totalNotas
 	call ImprimeNumero
-	loadn r0, #625              ; combo maximo
+	loadn r0, #625              ; combo maximo (linha 15, coluna 25)
 	load r1, comboMax
 	call ImprimeNumero
 
 	call CalculaPrecisao        ; r1 = precisao em %
-	loadn r0, #664
+	loadn r0, #664              ; linha 16, coluna 24, antes do '%'; 3 digitos por causa do 100
 	call ImprimeNumero
 
 	call Conceito               ; r1 = letra do conceito ja com cor
-	loadn r0, #707
+	loadn r0, #707              ; linha 17, coluna 27: no lugar do '-' do cenario
 	outchar r1, r0
 
+	; So' ESPACO sai: quem ainda esta apertando D F J K no fim da musica nao pula o resultado.
 	loadn r1, #' '
 TelaFim_espera:
 	inchar r0
@@ -2859,7 +2951,7 @@ CalculaPrecisao:
 	load r2, totalNotas
 	loadn r1, #0
 	cmp r2, r1
-	jeq CalculaPrecisao_fim
+	jeq CalculaPrecisao_fim     ; musica sem notas: evita dividir por zero e mostra 0%
 	loadn r4, #10
 	load r3, acertos
 	mul r3, r3, r4              ; r3 = a * 10
@@ -2883,6 +2975,10 @@ CalculaPrecisao_fim:
 Conceito:
 	push r2
 	call CalculaPrecisao        ; r1 = precisao
+	; O conceito usa a precisao, nao os pontos: assim vale igual para musica curta ou longa.
+	; S em 95% (e nao 100%) perdoa poucas falhas; abaixo de metade das notas e' D.
+	; Do maior para o menor: o primeiro limite atingido e' o conceito certo. QUASE conta como
+	; acerto, e tecla sem nota nao entra na conta.
 	loadn r2, #95
 	cmp r1, r2
 	jeg Conceito_S
@@ -2957,7 +3053,7 @@ ImprimeCenario:
 
 	loadn r0, #0                ; r0 = posicao na tela
 	loadn r4, #40
-	loadn r5, #1200
+	loadn r5, #1200             ; 40 colunas x 30 linhas = fim da tela
 ImprimeCenario_linha:
 	loadn r6, #0                ; r6 = coluna
 ImprimeCenario_coluna:
@@ -2989,6 +3085,8 @@ ImprimeCenario_coluna:
 Desenha3:
 	push r1
 	push r3
+	; Escrito tres vezes em vez de um laco: roda para cada nota, duas vezes por frame, e o laco
+	; gastaria mais instrucoes controlando a contagem do que desenhando.
 	outchar r3, r1
 	inc r1
 	inc r3
@@ -3025,13 +3123,15 @@ RestauraCenario:
 	push r2
 	push r3
 
+	; O cenario na memoria e' o "fundo" de referencia: o jogo nunca precisa guardar o que
+	; havia embaixo da nota.
 	loadn r3, #40
 	div r1, r0, r3              ; r1 = linha
 	add r1, r1, r0              ; r1 = posicao + linha
 	loadn r3, #telaL00
 	add r1, r1, r3
 	loadi r2, r1                ; r2 = caractere do cenario
-	loadn r3, #0
+	loadn r3, #0                ; branco, a mesma cor usada no desenho inicial do cenario
 	call Traduz
 	outchar r2, r0
 
@@ -3080,8 +3180,12 @@ ImprimeNumero:
 	push r4
 	push r5
 
+	; Somar a cor e o '0' uma vez so', fora do laco, deixa cada digito a uma soma da tela.
 	loadn r4, #'0'
 	add r3, r3, r4              ; r3 = cor + '0'
+	; A divisao por 10 entrega as unidades primeiro, entao o numero e' escrito de tras para
+	; frente. A quantidade fixa de digitos (com zeros a esquerda) apaga o valor antigo:
+	; combo 040 -> 000 nao deixa restos.
 	add r0, r0, r2
 	dec r0                      ; comeca pelas unidades (ultimo digito)
 	loadn r4, #10

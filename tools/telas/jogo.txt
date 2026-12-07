@@ -13,7 +13,7 @@ v          p   p   p   p   p           v
 v TECLAS   p   p   p   p   p MULT      v
 v w x y z  p   p   p   p   p  X1       v
 v          p   p   p   p   p           v
-v ACERTE ASp   p   p   p   p ACERTOS   v
+v ACERTE   p   p   p   p   p ACERTOS   v
 v AS NOTAS p   p   p   p   p  000      v
 v NO ALVO  p   p   p   p   p           v
 v          p   p   p   p   p ERROS     v

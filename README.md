@@ -20,7 +20,7 @@ Prof. Eduardo do Valle Simões.
 | TECLAS   :   :   :   :   : MULT      |
 | D F J K  :   :   :   :   :  X4       |
 |          :   :   :   :   :           |
-| ACERTE AS:   :   :   :   : ACERTOS   |
+| ACERTE   :   :   :   :   : ACERTOS   |
 | AS NOTAS :   :   :   :   :  040      |
 | NO ALVO  :   :   :(=):   :           |
 |          :   :   :   :   : ERROS     |
