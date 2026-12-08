@@ -51,7 +51,7 @@ Prof. Eduardo do Valle Simões.
 
 ## Vídeo
 
-> **TODO:** link do vídeo explicando o projeto (YouTube/Drive).
+>https://www.youtube.com/watch?v=62-prvYtvz8
 
 ## Instalar e jogar
 
