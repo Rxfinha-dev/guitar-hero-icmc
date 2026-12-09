@@ -1728,22 +1728,22 @@ LoopJogo:
 
 	; Avanca a musica um passo: no proximo frame, SpawnNotas e TocaMelodia leem a palavra
 	; seguinte do mapa.
-	load r0, frame
-	inc r0
-	store frame, r0
+	load r0, frame              ; le o numero do frame atual
+	inc r0                      ; frame + 1
+	store frame, r0             ; salva: o tempo da musica andou um passo
 
 	; Depois que a ultima nota chegou ao alvo, espera alguns frames e encerra.
-	load r0, musicaAcabou
-	loadn r1, #0
-	cmp r0, r1
+	load r0, musicaAcabou       ; 1 = a ultima nota ja passou pelo alvo
+	loadn r1, #0                ; compara com 0 (musica ainda tocando)
+	cmp r0, r1                  ; a musica acabou?
 	jeq LoopJogo                ; musica ainda tocando: segue o jogo normalmente
-	load r0, fimContador
-	dec r0
-	store fimContador, r0
+	load r0, fimContador        ; frames de espera que ainda faltam
+	dec r0                      ; conta um frame a menos
+	store fimContador, r0       ; salva o contador
 	jnz LoopJogo                ; (STORE nao altera o flag de zero do DEC)
 
 	call TelaFim                ; mostra o resultado e espera ESPACO
-	jmp main
+	jmp main                    ; volta ao menu: permite jogar de novo
 
 ;==============================================================================
 ; 5. SUBROTINAS
@@ -1754,83 +1754,83 @@ LoopJogo:
 ;   Teclas 1..9 mudam a velocidade; M troca a musica; ESPACO comeca o jogo.
 ;------------------------------------------------------------------------------
 Menu:
-	push r0
-	push r1
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
-	loadn r1, #menuL00
+	loadn r1, #menuL00          ; endereco da 1a linha do desenho do menu
 	loadn r3, #0                ; texto em branco
-	call ImprimeCenario
+	call ImprimeCenario         ; desenha o menu inteiro na tela
 	loadn r0, #132              ; titulo colorido: linha 3, coluna 12 = (40 - 16 letras) / 2, centralizado
-	call DesenhaTitulo
+	call DesenhaTitulo          ; desenha o titulo em amarelo
 	; O cenario e' fixo; estas duas linhas mostram a escolha atual (que pode ter vindo da
 	; partida anterior).
-	call MostraVelocidadeMenu
-	call MostraMusicaMenu
+	call MostraVelocidadeMenu   ; mostra o nivel atual
+	call MostraMusicaMenu       ; mostra a musica atual
 
-	loadn r3, #255
+	loadn r3, #255              ; 255 = valor do INCHAR quando nenhuma tecla foi apertada
 ; Aqui pode travar esperando tecla: nada se mexe no menu. Durante a partida, nao.
 Menu_espera:
-	inchar r0
-	cmp r0, r3
+	inchar r0                   ; le o teclado (nao trava: devolve 255 sem tecla)
+	cmp r0, r3                  ; foi apertada alguma tecla?
 	jeq Menu_espera             ; nenhuma tecla
-	loadn r1, #' '
-	cmp r0, r1
+	loadn r1, #' '              ; codigo da tecla ESPACO
+	cmp r0, r1                  ; a tecla e' ESPACO?
 	jeq Menu_fim                ; ESPACO: comeca
 	; Aceita m e M: o jogo funciona igual com Caps Lock ligado.
-	loadn r1, #'m'
-	cmp r0, r1
-	jeq Menu_trocaMusica
-	loadn r1, #'M'
-	cmp r0, r1
-	jeq Menu_trocaMusica
+	loadn r1, #'m'              ; tecla m minuscula
+	cmp r0, r1                  ; a tecla e' m?
+	jeq Menu_trocaMusica        ; sim: troca a musica
+	loadn r1, #'M'              ; tecla M maiuscula
+	cmp r0, r1                  ; a tecla e' M?
+	jeq Menu_trocaMusica        ; sim: troca a musica
 	; So' passa de '1' a '9': outro valor leria fora da tabMsFrame e daria um tempo de frame
 	; invalido.
-	loadn r1, #'1'
-	cmp r0, r1
+	loadn r1, #'1'              ; caractere '1' (codigo 49)
+	cmp r0, r1                  ; compara a tecla com '1'
 	jle Menu_espera             ; menor que '1': ignora
-	loadn r1, #'9'
-	cmp r0, r1
+	loadn r1, #'9'              ; caractere '9' (codigo 57)
+	cmp r0, r1                  ; compara a tecla com '9'
 	jgr Menu_espera             ; maior que '9': ignora
-	loadn r1, #'0'
+	loadn r1, #'0'              ; caractere '0' (codigo 48)
 	sub r0, r0, r1              ; converte o caractere no numero 1..9
-	store velocidade, r0
+	store velocidade, r0        ; guarda o novo nivel: muda a queda e a musica
 	call MostraVelocidadeMenu   ; resposta imediata na tela para a tecla apertada
-	jmp Menu_espera
+	jmp Menu_espera             ; continua esperando outra tecla
 
 Menu_trocaMusica:                   ; proxima musica da lista, voltando para a primeira
-	load r0, musicaSel
-	inc r0
-	load r1, numMusicas
+	load r0, musicaSel          ; musica atual do menu
+	inc r0                      ; passa para a proxima
+	load r1, numMusicas         ; quantidade de musicas (gerada pelo gera_musica.py)
 	mod r0, r0, r1              ; depois da ultima volta para 0; com o total vindo da tabela, musica nova nao muda o codigo
-	store musicaSel, r0
-	call MostraMusicaMenu
-	jmp Menu_espera
+	store musicaSel, r0         ; salva a escolha: vale para a partida
+	call MostraMusicaMenu       ; mostra o nome da nova musica na hora
+	jmp Menu_espera             ; continua esperando outra tecla
 
 Menu_fim:
-	pop r3
-	pop r1
-	pop r0
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; MostraVelocidadeMenu: escreve o nivel de velocidade na linha 21 do menu.
 ;------------------------------------------------------------------------------
 MostraVelocidadeMenu:
-	push r0
-	push r1
-	push r2
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 	loadn r0, #855              ; linha 21, coluna 15
-	load r1, velocidade
+	load r1, velocidade         ; valor a escrever = nivel escolhido
 	loadn r2, #1                ; 1 digito: por isso o nivel maximo e' 9
 	loadn r3, #2816             ; amarelo: o que muda no jogo e' amarelo, o texto fixo e' branco
-	call ImprimeNumero
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	call ImprimeNumero          ; escreve o nivel na tela
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; MostraMusicaMenu: escreve o nome da musica escolhida na linha 22 do menu.
@@ -1838,20 +1838,20 @@ MostraVelocidadeMenu:
 ;   entao o nome novo cobre o anterior por inteiro.
 ;------------------------------------------------------------------------------
 MostraMusicaMenu:
-	push r0
-	push r1
-	push r3
-	load r0, musicaSel
-	loadn r1, #tabNomes
-	add r1, r1, r0
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	load r0, musicaSel          ; indice da musica escolhida
+	loadn r1, #tabNomes         ; tabela com o endereco do nome de cada musica
+	add r1, r1, r0              ; tabNomes + indice
 	loadi r1, r1                ; r1 = endereco do nome da musica
 	loadn r0, #891              ; linha 22, coluna 11: logo depois do rotulo MUSICA:
 	loadn r3, #2816             ; amarelo
-	call ImprimeStrT
-	pop r3
-	pop r1
-	pop r0
-	rts
+	call ImprimeStrT            ; escreve o nome na tela
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; DesenhaTitulo: escreve "GUITAR HERO ICMC" em amarelo.
@@ -1859,138 +1859,142 @@ MostraMusicaMenu:
 ;------------------------------------------------------------------------------
 DesenhaTitulo:
 	; Fica fora do texto do cenario porque la' todo texto sai numa cor so' (branco).
-	push r1
-	push r3
-	loadn r1, #tituloJogo
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	loadn r1, #tituloJogo       ; endereco do texto do titulo
 	loadn r3, #2816             ; amarelo
-	call ImprimeStrT
-	pop r3
-	pop r1
-	rts
+	call ImprimeStrT            ; escreve o titulo na posicao r0
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; IniciaJogo: zera todo o estado da partida e desenha o cenario.
 ;------------------------------------------------------------------------------
 IniciaJogo:
-	push r0
-	push r1
-	push r2
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
 	; Sem isto, a segunda partida comecaria com os pontos, o frame e o fim da anterior.
-	loadn r0, #0
-	store pontos, r0
-	store combo, r0
-	store comboMax, r0
-	store acertos, r0
-	store erros, r0
-	store totalNotas, r0
-	store frame, r0
-	store spawnAcabou, r0
-	store musicaAcabou, r0
-	store fimContador, r0
-	store msgTimer, r0
-	store notasNoMeio, r0
+	loadn r0, #0                ; r0 = 0, valor usado para zerar tudo abaixo
+	store pontos, r0            ; pontuacao volta a 0
+	store combo, r0             ; acertos seguidos volta a 0
+	store comboMax, r0          ; recorde de combo da partida volta a 0
+	store acertos, r0           ; contador de acertos volta a 0
+	store erros, r0             ; contador de erros volta a 0
+	store totalNotas, r0        ; notas que ja apareceram volta a 0
+	store frame, r0             ; a musica recomeca do inicio do mapa
+	store spawnAcabou, r0       ; ainda faltam notas para surgir
+	store musicaAcabou, r0      ; a musica ainda nao terminou
+	store fimContador, r0       ; contagem para a tela final parada
+	store msgTimer, r0          ; nenhuma mensagem na tela
+	store notasNoMeio, r0       ; notas comecam alinhadas na linha
 	loadn r0, #1                ; multiplicador comeca em 1: com 0, nenhum acerto daria pontos
-	store mult, r0
+	store mult, r0              ; salva o multiplicador inicial x1
 
 	; Garante pistas vazias no primeiro frame, qualquer que seja o estado anterior.
 	; libera os 16 slots de notas
-	loadn r0, #notaY
-	loadn r1, #16
+	loadn r0, #notaY            ; endereco do inicio do vetor notaY
+	loadn r1, #16               ; 16 slots para limpar
 	loadn r2, #0                ; 0 = slot livre (e, no laco seguinte, alvo sem efeito)
 IniciaJogo_zeraNotas:
-	storei r0, r2
-	inc r0
-	dec r1
-	jnz IniciaJogo_zeraNotas
+	storei r0, r2               ; notaY[slot] = 0 (slot livre)
+	inc r0                      ; proximo slot
+	dec r1                      ; um slot a menos para limpar
+	jnz IniciaJogo_zeraNotas    ; repete ate limpar os 16
 
 	; nenhum efeito ativo nos alvos das 4 pistas
-	loadn r0, #alvoTimer
-	loadn r1, #4
+	loadn r0, #alvoTimer        ; endereco do inicio do vetor alvoTimer
+	loadn r1, #4                ; 4 pistas
 IniciaJogo_zeraAlvos:
-	storei r0, r2
-	inc r0
-	dec r1
-	jnz IniciaJogo_zeraAlvos
+	storei r0, r2               ; alvoTimer[pista] = 0 (alvo normal)
+	inc r0                      ; proxima pista
+	dec r1                      ; uma pista a menos
+	jnz IniciaJogo_zeraAlvos    ; repete ate as 4 pistas
 
 	; cenario do jogo
-	loadn r1, #telaL00
+	loadn r1, #telaL00          ; endereco da 1a linha do desenho do jogo
 	loadn r3, #0                ; texto em branco
-	call ImprimeCenario
+	call ImprimeCenario         ; desenha pistas, paineis e moldura
 	loadn r0, #52               ; titulo colorido (linha 1, coluna 12)
-	call DesenhaTitulo
+	call DesenhaTitulo          ; desenha o titulo em amarelo
 
 	; O nivel nao muda durante a partida, entao e' escrito uma vez so' (fora do HUD).
 	; nivel de velocidade no painel esquerdo (linha 19, coluna 9)
-	loadn r0, #769
-	load r1, velocidade
-	loadn r2, #1
-	loadn r3, #2816
-	call ImprimeNumero
+	loadn r0, #769              ; linha 19, coluna 9 = 19*40 + 9
+	load r1, velocidade         ; valor a escrever = nivel escolhido
+	loadn r2, #1                ; 1 digito
+	loadn r3, #2816             ; amarelo
+	call ImprimeNumero          ; escreve o nivel no painel
 
 	; musica escolhida: endereco do mapa e forma de onda
-	load r0, musicaSel
-	loadn r1, #tabMusicas
-	add r1, r1, r0
-	loadi r1, r1
-	store musicaAtual, r1
-	loadn r1, #tabOndas
-	add r1, r1, r0
-	loadi r1, r1
-	store ondaMelodia, r1
+	load r0, musicaSel          ; indice da musica escolhida no menu
+	loadn r1, #tabMusicas       ; tabela com o endereco do mapa de cada musica
+	add r1, r1, r0              ; tabMusicas + indice
+	loadi r1, r1                ; le o endereco do mapa dessa musica
+	store musicaAtual, r1       ; guarda: SpawnNotas e TocaMelodia leem daqui
+	loadn r1, #tabOndas         ; tabela com a forma de onda de cada musica
+	add r1, r1, r0              ; tabOndas + indice
+	loadi r1, r1                ; le a forma de onda (timbre) da musica
+	store ondaMelodia, r1       ; guarda: a SNDN usa esse timbre
 
 	; nome da musica no painel esquerdo: 3 strings de 9 caracteres (+ \0),
 	; nas linhas 5, 6 e 7, colunas 2 a 10 (alinhado com o rotulo MUSICA)
-	loadn r1, #tabPainel
-	add r1, r1, r0
+	loadn r1, #tabPainel        ; tabela com o nome de cada musica no painel
+	add r1, r1, r0              ; tabPainel + indice
 	loadi r1, r1                ; r1 = endereco da 1a linha do nome
 	loadn r0, #202              ; linha 5, coluna 2
 	loadn r2, #3                ; 3 linhas
 	loadn r3, #0                ; branco
 IniciaJogo_nome:
-	call ImprimeStrT
-	push r2
-	loadn r2, #40
+	call ImprimeStrT            ; escreve uma linha do nome
+	push r2                     ; guarda o contador de linhas (r2 vai ser usado nas contas)
+	loadn r2, #40               ; 40 = largura da tela
 	add r0, r0, r2              ; proxima linha da tela
-	loadn r2, #10
+	loadn r2, #10               ; 10 = tamanho de cada string na memoria
 	add r1, r1, r2              ; proxima string (9 caracteres + \0)
-	pop r2
-	dec r2
-	jnz IniciaJogo_nome
+	pop r2                      ; devolve o contador de linhas
+	dec r2                      ; uma linha a menos
+	jnz IniciaJogo_nome         ; repete ate as 3 linhas
 
 	; Forca o primeiro desenho do placar: nada "mudou" ainda, mas os numeros precisam
 	; aparecer em amarelo desde o primeiro frame.
-	loadn r0, #1
-	store hudSujo, r0
-	call AtualizaHUD
+	loadn r0, #1                ; 1 = placar precisa ser desenhado
+	store hudSujo, r0           ; marca o placar como mudado
+	call AtualizaHUD            ; desenha o placar zerado
 
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; MoveNotas: desce todas as notas ativas uma linha.
 ;   A nota que passa da linha 27 (ultima chance de acerto) e' perdida.
+; Cada nota ocupa um "slot" (0 a 15) em dois vetores paralelos:
+;   notaY[slot]     = linha em que a nota esta (0 = slot livre, sem nota)
+;   notaPista[slot] = pista da nota (0..3 = D F J K)
+; Chamada uma vez por frame pelo laco principal: e' isto que faz as notas cairem.
 ;------------------------------------------------------------------------------
 MoveNotas:
-	push r0
-	push r1
-	push r2
-	push r3
-	push r4
+	push r0                     ; salva os registradores usados aqui, para nao
+	push r1                     ; estragar os valores de quem chamou
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
 	loadn r0, #0                ; r0 = slot
 	loadn r4, #16               ; percorre todos os slots: as notas ocupam slots fora de ordem
 MoveNotas_laco:
-	loadn r1, #notaY
+	loadn r1, #notaY            ; r1 = endereco do inicio do vetor notaY
 	add r1, r1, r0              ; r1 = &notaY[slot]
 	loadi r2, r1                ; r2 = linha da nota
-	loadn r3, #0
-	cmp r2, r3
-	jeq MoveNotas_prox          ; slot livre
+	loadn r3, #0                ; 0 = valor de slot livre
+	cmp r2, r3                  ; linha 0 marca slot vazio
+	jeq MoveNotas_prox          ; slot livre: nada a mover, vai para o proximo
 
 	call ApagaNota              ; sem isto a nota deixaria um rastro na pista (e tem que ser antes de mudar Y)
 	inc r2                      ; 1 linha por frame: e' a velocidade de queda; o nivel so' muda o tempo do frame
@@ -1998,109 +2002,116 @@ MoveNotas_laco:
 	; O alvo e' a linha 25. A 27 fecha uma janela simetrica de 2 linhas (23 a 27): o
 	; atrasado tem a mesma tolerancia do adiantado.
 	loadn r3, #27               ; linha 27 = ultima chance ("QUASE")
-	cmp r2, r3
+	cmp r2, r3                  ; a nota passou da linha 27?
 	jgr MoveNotas_perdeu        ; passou do alvo sem ser acertada
-	call DesenhaNota
-	jmp MoveNotas_prox
+	call DesenhaNota            ; ainda em jogo: desenha na linha nova (r0 = slot)
+	jmp MoveNotas_prox          ; pula o trecho de nota perdida
 
 MoveNotas_perdeu:
-	loadn r3, #0
+	loadn r3, #0                ; 0 = slot livre
 	storei r1, r3               ; libera o slot: a nota some e o lugar serve para outra
 	call Errou                  ; nota perdida custa o combo: ficar parado nao compensa
 
 MoveNotas_prox:
-	inc r0
-	cmp r0, r4
-	jne MoveNotas_laco
+	inc r0                      ; proximo slot
+	cmp r0, r4                  ; ja passou pelos 16 slots?
+	jne MoveNotas_laco          ; repete ate passar pelos 16 slots
 
-	loadn r3, #0
+	; As notas cairam uma linha inteira, entao nao estao mais em meia linha
+	; (o desenho intermediario na metade do frame liga essa flag).
+	loadn r3, #0                ; 0 = notas alinhadas
 	store notasNoMeio, r3       ; todas as notas estao alinhadas de novo
 
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r4                      ; restaura na ordem inversa do push (pilha)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; SpawnNotas: le o mapa da musica no frame atual e cria as notas indicadas
 ; pela mascara de pistas (bits 3-0) no topo das pistas.
+; O mapa tem 1 palavra por frame. Na mascara, cada bit e' uma pista:
+;   bit 0 = D, bit 1 = F, bit 2 = J, bit 3 = K. Ex.: 0101 (5) = notas em D e J.
+;   Mascara 0000 = nenhuma nota neste frame.
 ;------------------------------------------------------------------------------
 SpawnNotas:
-	push r0
-	push r1
-	push r2
-	push r3
-	push r4
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
-	load r0, spawnAcabou
-	loadn r1, #0
-	cmp r0, r1
+	load r0, spawnAcabou        ; 1 = o mapa ja terminou nesta partida
+	loadn r1, #0                ; 0 = mapa ainda nao acabou
+	cmp r0, r1                  ; o mapa ja acabou?
 	jne SpawnNotas_fim          ; sem esta trava leria alem do fim do mapa, na memoria da musica seguinte
 
-	load r1, frame
+	load r1, frame              ; frame atual da partida (0, 1, 2...)
 	load r2, musicaAtual        ; endereco do mapa da musica escolhida
 	add r2, r2, r1              ; mapa + frame: o tempo da musica e' o indice, sem busca
 	loadi r3, r2                ; r3 = palavra do mapa para este frame
 	loadn r4, #65535            ; marcador de fim do mapa
-	cmp r3, r4
-	jne SpawnNotas_mascara
+	cmp r3, r4                  ; a palavra e' o fim da musica?
+	jne SpawnNotas_mascara      ; palavra normal: vai ver quais pistas tem nota
 	loadn r0, #1                ; chegou no marcador de fim
-	store spawnAcabou, r0
-	jmp SpawnNotas_fim
+	store spawnAcabou, r0       ; trava as proximas chamadas (nao cria mais notas)
+	jmp SpawnNotas_fim          ; sai sem criar notas
 
 SpawnNotas_mascara:
-	loadn r4, #16
+	; O resto da divisao por 16 mantem so' os 4 bits de baixo: descarta a nota
+	; musical e a duracao (bits de cima), que sao usadas pelo som, nao pelas pistas.
+	loadn r4, #16               ; 16 = 2 elevado a 4 (4 bits)
 	mod r3, r3, r4              ; r3 = mascara das pistas (bits 3-0)
 	loadn r0, #0                ; r0 = pista
 SpawnNotas_laco:
-	loadn r2, #bitPista
-	add r2, r2, r0
-	loadi r2, r2                ; bit desta pista
-	and r1, r3, r2
-	loadn r4, #0
-	cmp r1, r4
+	loadn r2, #bitPista         ; tabela com o bit de cada pista
+	add r2, r2, r0              ; bitPista + pista
+	loadi r2, r2                ; bit desta pista (bitPista = 1, 2, 4, 8)
+	and r1, r3, r2              ; isola o bit da pista na mascara
+	loadn r4, #0                ; 0 = sem nota
+	cmp r1, r4                  ; 0 = bit desligado
 	jeq SpawnNotas_prox         ; nao ha nota nesta pista
 	call CriaNota               ; nao para na primeira: o laco segue, e duas pistas no mesmo frame formam acorde
 SpawnNotas_prox:
-	inc r0
+	inc r0                      ; proxima pista
 	loadn r4, #4                ; 4 pistas
-	cmp r0, r4
-	jne SpawnNotas_laco
+	cmp r0, r4                  ; ja passou pelas 4 pistas?
+	jne SpawnNotas_laco         ; repete para as pistas 0 a 3
 
 SpawnNotas_fim:
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; CriaNota: coloca uma nota nova no topo de uma pista.
 ;   r0 = pista (0..3)
 ;------------------------------------------------------------------------------
 CriaNota:
-	push r0
-	push r1
-	push r2
-	push r3
-	push r4
-	push r5
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
+	push r5                     ; guarda r5 na pilha: quem chamou nao perde o valor
 
 	loadn r1, #0                ; r1 = slot procurado
-	loadn r4, #16
-	loadn r5, #0
+	loadn r4, #16               ; 16 slots para procurar
+	loadn r5, #0                ; 0 = slot livre
 CriaNota_procura:
-	loadn r2, #notaY
-	add r2, r2, r1
-	loadi r3, r2
-	cmp r3, r5
+	loadn r2, #notaY            ; endereco do vetor notaY
+	add r2, r2, r1              ; &notaY[slot]
+	loadi r3, r2                ; linha guardada nesse slot
+	cmp r3, r5                  ; e' 0 (livre)?
 	jeq CriaNota_achou          ; slot livre
-	inc r1
-	cmp r1, r4
-	jne CriaNota_procura
+	inc r1                      ; proximo slot
+	cmp r1, r4                  ; ja olhou os 16?
+	jne CriaNota_procura        ; ainda nao: continua procurando
 	jmp CriaNota_fim            ; sem slot livre, a nota e' descartada (nao ocorre: no maximo 9 notas na tela)
 
 CriaNota_achou:
@@ -2108,25 +2119,25 @@ CriaNota_achou:
 	; aqui, o atraso de 22 do TocaMelodia tem que mudar junto: 22 = 25 - 3.
 	loadn r3, #3                ; linha onde as notas nascem
 	storei r2, r3               ; notaY[slot] = 3
-	loadn r2, #notaPista
-	add r2, r2, r1
+	loadn r2, #notaPista        ; endereco do vetor notaPista
+	add r2, r2, r1              ; &notaPista[slot]
 	storei r2, r0               ; notaPista[slot] = pista
 	; Conta so' o que realmente apareceu: a precisao final nao cobra nota que o jogador
 	; nao viu.
-	load r3, totalNotas
-	inc r3
-	store totalNotas, r3
-	mov r0, r1
+	load r3, totalNotas         ; notas que ja apareceram
+	inc r3                      ; mais uma
+	store totalNotas, r3        ; salva: e' o denominador da precisao final
+	mov r0, r1                  ; DesenhaNota recebe o slot em r0
 	call DesenhaNota            ; ja aparece neste frame; senao so' seria vista a partir da linha 4
 
 CriaNota_fim:
-	pop r5
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r5                      ; devolve r5 (ordem inversa dos push)
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; PosicaoNota: calcula onde desenhar uma nota.
@@ -2134,51 +2145,51 @@ CriaNota_fim:
 ;   Retorna: r1 = posicao na tela da parte esquerda da nota, r2 = cor da pista
 ;------------------------------------------------------------------------------
 PosicaoNota:
-	push r3
-	push r4
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
 	; A nota guarda linha e pista, nao a posicao pronta: a regra do jogo (janela de acerto)
 	; so' olha a linha, e a conta da tela fica num lugar so'.
-	loadn r3, #notaY
-	add r3, r3, r0
+	loadn r3, #notaY            ; endereco do vetor notaY
+	add r3, r3, r0              ; &notaY[slot]
 	loadi r1, r3                ; r1 = linha
 	loadn r4, #40               ; 40 colunas por linha da tela
 	mul r1, r1, r4              ; r1 = linha * 40
 
-	loadn r3, #notaPista
-	add r3, r3, r0
+	loadn r3, #notaPista        ; endereco do vetor notaPista
+	add r3, r3, r0              ; &notaPista[slot]
 	loadi r4, r3                ; r4 = pista
-	loadn r3, #pistaX
-	add r3, r3, r4
-	loadi r2, r3
+	loadn r3, #pistaX           ; tabela com a coluna de cada pista
+	add r3, r3, r4              ; pistaX + pista
+	loadi r2, r3                ; r2 = coluna onde a pista comeca
 	add r1, r1, r2              ; r1 = linha * 40 + coluna da pista
 
-	loadn r3, #pistaCor
-	add r3, r3, r4
+	loadn r3, #pistaCor         ; tabela com a cor de cada pista
+	add r3, r3, r4              ; pistaCor + pista
 	loadi r2, r3                ; r2 = cor da pista
 
-	pop r4
-	pop r3
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; DesenhaNota: desenha a nota de um slot (3 caracteres na cor da pista).
 ;   r0 = slot
 ;------------------------------------------------------------------------------
 DesenhaNota:
-	push r1
-	push r2
-	push r3
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
 	call PosicaoNota            ; r1 = posicao, r2 = cor
 	loadn r3, #1                ; sprites 1, 2, 3: a mesma arte serve as 4 pistas, porque a cor e' somada
-	add r3, r3, r2
-	call Desenha3
+	add r3, r3, r2              ; soma a cor da pista ao sprite
+	call Desenha3               ; desenha os 3 pedacos da nota
 
-	pop r3
-	pop r2
-	pop r1
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; ApagaNota: apaga a nota de um slot redesenhando o cenario por baixo dela
@@ -2188,34 +2199,34 @@ DesenhaNota:
 ;   r0 = slot
 ;------------------------------------------------------------------------------
 ApagaNota:
-	push r0
-	push r1
-	push r2
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
 	call PosicaoNota            ; r1 = posicao
-	mov r0, r1
-	call Restaura3
+	mov r0, r1                  ; Restaura3 recebe a posicao em r0
+	call Restaura3              ; redesenha o fundo nos 3 caracteres da nota
 
 	; Uma nota em meia linha suja duas linhas da tela; apagar so' uma deixaria metade dela
 	; parada na pista.
-	load r2, notasNoMeio
-	loadn r3, #0
-	cmp r2, r3
+	load r2, notasNoMeio        ; 1 = nota esta desenhada em meia linha
+	loadn r3, #0                ; 0 = alinhada
+	cmp r2, r3                  ; esta alinhada?
 	jeq ApagaNota_fim           ; nota alinhada: so' uma linha
 	loadn r3, #1080             ; linha 27 * 40: nessa linha a nota nao desce meia
 	cmp r1, r3                  ; linha (a linha 28 e' das mensagens)
-	jeg ApagaNota_fim
-	loadn r3, #40
+	jeg ApagaNota_fim           ; ja esta na linha 27 ou abaixo: so' uma linha
+	loadn r3, #40               ; 40 = uma linha abaixo
 	add r0, r1, r3              ; mesma coluna, linha de baixo
-	call Restaura3
+	call Restaura3              ; apaga tambem a metade de baixo
 
 ApagaNota_fim:
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; DesenhaNotaMeia: desenha a nota de um slot meia linha (4 pixels) abaixo da
@@ -2224,29 +2235,29 @@ ApagaNota_fim:
 ;   r0 = slot
 ;------------------------------------------------------------------------------
 DesenhaNotaMeia:
-	push r1
-	push r2
-	push r3
-	push r4
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
 	call PosicaoNota            ; r1 = posicao, r2 = cor
 	; Um caractere nao pode ser desenhado "entre" duas linhas. O deslocamento de 4 pixels e'
 	; simulado com sprites proprios, cada um com metade da nota.
 	loadn r3, #21               ; parte de cima da nota (sprites 21, 22, 23)
-	add r3, r3, r2
-	call Desenha3
+	add r3, r3, r2              ; soma a cor da pista
+	call Desenha3               ; desenha a metade de cima na linha Y
 
-	loadn r4, #40
+	loadn r4, #40               ; 40 = largura da tela
 	add r1, r1, r4              ; mesma coluna, linha de baixo
 	loadn r3, #24               ; parte de baixo da nota (sprites 24, 25, 26)
-	add r3, r3, r2
-	call Desenha3
+	add r3, r3, r2              ; soma a cor da pista
+	call Desenha3               ; desenha a metade de baixo na linha Y+1
 
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; MeioPasso: na metade de cada frame, redesenha todas as notas meia linha
@@ -2255,41 +2266,41 @@ DesenhaNotaMeia:
 ; A linha logica (notaY) so' muda no MoveNotas; a janela de acerto nao muda.
 ;------------------------------------------------------------------------------
 MeioPasso:
-	push r0
-	push r1
-	push r2
-	push r3
-	push r4
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
 	loadn r0, #0                ; r0 = slot
-	loadn r4, #16
+	loadn r4, #16               ; 16 slots
 MeioPasso_laco:
-	loadn r1, #notaY
-	add r1, r1, r0
+	loadn r1, #notaY            ; endereco do vetor notaY
+	add r1, r1, r0              ; &notaY[slot]
 	loadi r2, r1                ; r2 = linha da nota
-	loadn r3, #0
-	cmp r2, r3
+	loadn r3, #0                ; 0 = slot livre
+	cmp r2, r3                  ; o slot esta livre?
 	jeq MeioPasso_prox          ; slot livre
 	; Na linha 27, meia linha abaixo invadiria a 28 e estragaria a mensagem PERFEITO!/ERROU!
-	loadn r3, #27
-	cmp r2, r3
+	loadn r3, #27               ; 27 = ultima linha da janela de acerto
+	cmp r2, r3                  ; a nota esta na linha 27 ou abaixo?
 	jeg MeioPasso_prox          ; linha 27 fica inteira (a 28 e' das mensagens)
 	call ApagaNota              ; notasNoMeio ainda e' 0: apaga so' a linha Y
-	call DesenhaNotaMeia
+	call DesenhaNotaMeia        ; redesenha a nota meia linha abaixo
 MeioPasso_prox:
-	inc r0
-	cmp r0, r4
-	jne MeioPasso_laco
+	inc r0                      ; proximo slot
+	cmp r0, r4                  ; ja passou pelos 16?
+	jne MeioPasso_laco          ; nao: continua
 
-	loadn r0, #1
+	loadn r0, #1                ; 1 = notas em meia linha
 	store notasNoMeio, r0       ; avisa o ApagaNota de que agora cada nota ocupa duas linhas
 
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; TocaMelodia: toca a nota da musica que esta chegando no alvo neste frame.
@@ -2301,57 +2312,57 @@ MeioPasso_prox:
 ;   instrucao SOUND original o jogo inteiro pararia durante cada nota.
 ;------------------------------------------------------------------------------
 TocaMelodia:
-	push r0
-	push r1
-	push r2
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
-	load r0, musicaAcabou
-	loadn r1, #0
-	cmp r0, r1
+	load r0, musicaAcabou       ; 1 = a ultima nota ja passou pelo alvo
+	loadn r1, #0                ; 0 = musica tocando
+	cmp r0, r1                  ; a musica terminou?
 	jne TocaMelodia_fim         ; musica terminou: sem isto leria alem do fim do mapa e tocaria lixo
 
 	; O som acompanha a musica, nao a tecla: a melodia toca mesmo se o jogador errar, e
 	; serve de guia para o momento de apertar.
-	load r0, frame
+	load r0, frame              ; frame atual
 	loadn r1, #22               ; atraso entre nascer (linha 3) e chegar ao alvo (linha 25)
-	cmp r0, r1
+	cmp r0, r1                  ; ja se passaram mais de 22 frames?
 	jle TocaMelodia_fim         ; ainda nao chegou nota no alvo (e SUB negativo viraria 0, tocando a 1a nota sem parar)
 	sub r0, r0, r1              ; r0 = indice no mapa = frame - 22
-	load r1, musicaAtual
-	add r1, r1, r0
+	load r1, musicaAtual        ; endereco do mapa da musica
+	add r1, r1, r0              ; mapa + indice
 	loadi r2, r1                ; r2 = palavra do mapa
 
-	loadn r3, #65535
-	cmp r2, r3
-	jne TocaMelodia_nota
+	loadn r3, #65535            ; 65535 = marcador de fim do mapa
+	cmp r2, r3                  ; a palavra e' o fim da musica?
+	jne TocaMelodia_nota        ; nao: e' uma nota normal
 	loadn r0, #1                ; a ultima nota ja passou pelo alvo
-	store musicaAcabou, r0
+	store musicaAcabou, r0      ; trava as proximas leituras do mapa
 	; A ultima nota pode estar ainda na linha 26: faltam 2 frames para ela sair da janela
 	; (linha 28) e contar como erro. Com 4 ha' folga, e a tela final nao corta a ultima chance.
 	loadn r0, #4                ; mais 4 frames para as ultimas notas sairem da tela
-	store fimContador, r0
-	jmp TocaMelodia_fim
+	store fimContador, r0       ; inicia a contagem para a tela final
+	jmp TocaMelodia_fim         ; sai sem tocar nada
 
 TocaMelodia_nota:
-	loadn r3, #16
+	loadn r3, #16               ; 16 = deslocar 4 bits
 	div r2, r2, r3              ; descarta a mascara de pistas (bits 3-0)
-	loadn r3, #64
+	loadn r3, #64               ; 64 = 6 bits da nota
 	mod r0, r2, r3              ; r0 = indice da nota (bits 9-4)
 	div r2, r2, r3              ; r2 = duracao em frames (bits 13-10)
-	loadn r3, #0
-	cmp r0, r3
+	loadn r3, #0                ; 0 = sem nota
+	cmp r0, r3                  ; este frame tem nota para tocar?
 	jeq TocaMelodia_fim         ; indice 0 = nada a tocar; a nota anterior continua soando ate' acabar a duracao dela
 
-	loadn r1, #freqs
-	add r1, r1, r0
+	loadn r1, #freqs            ; tabela com a frequencia (Hz) de cada nota
+	add r1, r1, r0              ; freqs + indice da nota
 	loadi r0, r1                ; Hz prontos na tabela: o processador nao tem ponto flutuante para calcular as notas
 
 	; Duracao em frames x ms do frame: no nivel rapido as notas tambem encurtam, e a musica
 	; acelera junto com a queda em vez de embolar.
-	load r3, velocidade
-	loadn r1, #tabMsFrame
-	add r1, r1, r3
+	load r3, velocidade         ; nivel de velocidade
+	loadn r1, #tabMsFrame       ; tabela de ms por frame
+	add r1, r1, r3              ; tabMsFrame + nivel
 	loadi r1, r1                ; r1 = duracao de um frame (ms)
 	mul r1, r1, r2              ; r1 = duracao da nota (ms)
 
@@ -2361,41 +2372,41 @@ TocaMelodia_nota:
 	sndn r0, r1, r2             ; NOVA INSTRUCAO: inicia a nota e segue em frente
 
 TocaMelodia_fim:
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; Delay: espera o tempo de um frame, em duas metades. Entre elas, o MeioPasso
 ; desce as notas meia linha na tela (animacao mais suave).
 ;------------------------------------------------------------------------------
 Delay:
-	push r1
-	push r2
-	push r3
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
-	load r2, velocidade
-	loadn r1, #tabMsFrame
-	add r1, r1, r2
+	load r2, velocidade         ; nivel de velocidade
+	loadn r1, #tabMsFrame       ; tabela de ms por frame
+	add r1, r1, r2              ; tabMsFrame + nivel
 	loadi r2, r1                ; r2 = ms do frame
 	; Duas metades = dois desenhos por frame, sem mexer na duracao total.
-	loadn r3, #2
+	loadn r3, #2                ; 2 = dividir o frame ao meio
 	div r1, r2, r3              ; r1 = primeira metade
 	sub r2, r2, r1              ; o resto, e nao outra divisao: 65 = 32 + 33; 32 + 32 perderia 1 ms por frame
 
-	push r2
-	mov r2, r1
+	push r2                     ; guarda a 2a metade
+	mov r2, r1                  ; EsperaMs recebe os ms em r2: 1a metade
 	call EsperaMs               ; 1a metade do frame
 	call MeioPasso              ; notas descem meia linha (so' o desenho)
-	pop r2
+	pop r2                      ; devolve a 2a metade em r2
 	call EsperaMs               ; 2a metade do frame
 
-	pop r3
-	pop r2
-	pop r1
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; EsperaMs: espera r2 milissegundos lendo o teclado. A cada volta do laco
@@ -2405,10 +2416,10 @@ Delay:
 ;   r2 = milissegundos (maior que 0)
 ;------------------------------------------------------------------------------
 EsperaMs:
-	push r0
-	push r1
-	push r2
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
 	; Esperar lendo o teclado (e nao num laco vazio) e' o que faz a tecla responder na hora:
 	; no nivel 1, ler uma vez por frame atrasaria a resposta em ate' 200 ms.
@@ -2416,58 +2427,58 @@ EsperaMs:
 EsperaMs_externo:
 	loadn r1, #1000             ; 1000 voltas x 5 instrucoes = 5000 instrucoes = 1 ms a 5 MHz
 EsperaMs_interno:
-	inchar r0
-	cmp r0, r3
-	jeq EsperaMs_semTecla
+	inchar r0                   ; le o teclado
+	cmp r0, r3                  ; veio alguma tecla?
+	jeq EsperaMs_semTecla       ; nao: so' conta o tempo
 	; Tratar a tecla gasta instrucoes a mais, mas sao poucas centenas ou milhares: menos
 	; de 1 ms por tecla, imperceptivel no ritmo.
-	call ProcessaTecla
+	call ProcessaTecla          ; trata a tecla na hora (pode ser um acerto)
 EsperaMs_semTecla:
-	dec r1
-	jnz EsperaMs_interno
-	dec r2
-	jnz EsperaMs_externo
+	dec r1                      ; uma volta a menos
+	jnz EsperaMs_interno        ; repete ate completar 1 ms
+	dec r2                      ; um ms a menos
+	jnz EsperaMs_externo        ; repete ate esgotar os ms pedidos
 
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; ProcessaTecla: converte a tecla na pista correspondente e tenta acertar.
 ;   r0 = codigo da tecla. Procura na tabela teclasPista; outras teclas: ignora.
 ;------------------------------------------------------------------------------
 ProcessaTecla:
-	push r0
-	push r1
-	push r2
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
 	loadn r1, #0                ; r1 = posicao na tabela
 	loadn r2, #8                ; 4 pistas x 2 (minuscula e maiuscula)
 ProcessaTecla_laco:
-	loadn r3, #teclasPista
-	add r3, r3, r1
-	loadi r3, r3
-	cmp r3, r0
-	jeq ProcessaTecla_achou
-	inc r1
-	cmp r1, r2
-	jne ProcessaTecla_laco
+	loadn r3, #teclasPista      ; endereco da tabela de teclas
+	add r3, r3, r1              ; teclasPista + posicao
+	loadi r3, r3                ; r3 = tecla dessa posicao
+	cmp r3, r0                  ; e' a tecla apertada?
+	jeq ProcessaTecla_achou     ; sim: achou a pista
+	inc r1                      ; proxima posicao da tabela
+	cmp r1, r2                  ; ja olhou as 8?
+	jne ProcessaTecla_laco      ; nao: continua
 	jmp ProcessaTecla_fim       ; tecla que nao e' do jogo nao conta como erro: esbarrar no teclado nao quebra o combo
 
 ProcessaTecla_achou:
-	loadn r3, #2
+	loadn r3, #2                ; 2 = cada pista tem 2 teclas
 	div r0, r1, r3              ; posicoes 0,1 -> pista 0; 2,3 -> pista 1...: por isso as teclas estao em pares
-	call TentaAcerto
+	call TentaAcerto            ; tenta acertar uma nota nessa pista
 
 ProcessaTecla_fim:
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; TentaAcerto: procura uma nota da pista dentro da janela de acerto
@@ -2478,12 +2489,12 @@ ProcessaTecla_fim:
 ;   r0 = pista
 ;------------------------------------------------------------------------------
 TentaAcerto:
-	push r1
-	push r2
-	push r3
-	push r4
-	push r5
-	push r6
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
+	push r5                     ; guarda r5 na pilha: quem chamou nao perde o valor
+	push r6                     ; guarda r6 na pilha: quem chamou nao perde o valor
 
 	loadn r2, #255              ; slot escolhido; 255 = nenhum (os slots vao de 0 a 15, entao nunca confunde)
 	; Comecar em 22 resolve tres testes de uma vez: descarta slot livre (Y = 0), nota ainda
@@ -2491,47 +2502,47 @@ TentaAcerto:
 	; baixo nao precisa de teste: o MoveNotas ja elimina quem passa da linha 27.
 	loadn r3, #22               ; r3 = linha a superar: comeca logo acima da janela
 	loadn r1, #0                ; r1 = slot
-	loadn r4, #16
+	loadn r4, #16               ; 16 slots
 TentaAcerto_laco:
-	loadn r5, #notaY
-	add r5, r5, r1
+	loadn r5, #notaY            ; endereco do vetor notaY
+	add r5, r5, r1              ; &notaY[slot]
 	loadi r6, r5                ; r6 = linha da nota
-	cmp r6, r3
+	cmp r6, r3                  ; a nota esta abaixo da regua?
 	jel TentaAcerto_prox        ; fora da janela, slot livre ou nao e' a mais baixa
-	loadn r5, #notaPista
-	add r5, r5, r1
-	loadi r5, r5
-	cmp r5, r0
+	loadn r5, #notaPista        ; endereco do vetor notaPista
+	add r5, r5, r1              ; &notaPista[slot]
+	loadi r5, r5                ; pista dessa nota
+	cmp r5, r0                  ; e' a pista da tecla?
 	jne TentaAcerto_prox        ; nota de outra pista
-	mov r2, r1
+	mov r2, r1                  ; escolhe esse slot (por enquanto)
 	mov r3, r6                  ; sobe a regua: daqui em diante so' vale nota mais baixa que esta
 TentaAcerto_prox:
-	inc r1
-	cmp r1, r4
-	jne TentaAcerto_laco
+	inc r1                      ; proximo slot
+	cmp r1, r4                  ; ja olhou os 16?
+	jne TentaAcerto_laco        ; nao: continua
 
-	loadn r5, #255
-	cmp r2, r5
-	jeq TentaAcerto_semNota
-	mov r1, r2
-	mov r2, r3
+	loadn r5, #255              ; 255 = nenhuma nota escolhida
+	cmp r2, r5                  ; achou alguma nota?
+	jeq TentaAcerto_semNota     ; nao: tecla sem nota
+	mov r1, r2                  ; Acertou recebe o slot em r1
+	mov r2, r3                  ; e a linha da nota em r2
 	call Acertou                ; r1 = slot, r2 = linha
-	jmp TentaAcerto_fim
+	jmp TentaAcerto_fim         ; pula o caso sem nota
 
 TentaAcerto_semNota:
 	; Punir tecla sem nota impede o truque de apertar tudo sem parar para acertar sempre.
 	call AcendePressionado      ; alvo da pista preenchido na cor dela
-	loadn r1, #msgSemNota
-	call QuebraCombo
+	loadn r1, #msgSemNota       ; mensagem NADA AQUI!
+	call QuebraCombo            ; zera o combo e conta erro
 
 TentaAcerto_fim:
-	pop r6
-	pop r5
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	rts
+	pop r6                      ; devolve r6 (ordem inversa dos push)
+	pop r5                      ; devolve r5 (ordem inversa dos push)
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; Acertou: conta um acerto.
@@ -2539,94 +2550,94 @@ TentaAcerto_fim:
 ;   Linhas 24 a 26 (alvo com folga de 1 linha) = PERFEITO; 23 ou 27 = QUASE.
 ;------------------------------------------------------------------------------
 Acertou:
-	push r0
-	push r1
-	push r2
-	push r3
-	push r4
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
-	mov r0, r1
+	mov r0, r1                  ; ApagaNota recebe o slot em r0
 	call ApagaNota              ; a nota some na hora: e' a confirmacao visual do acerto
-	loadn r3, #notaY
-	add r3, r3, r1
-	loadn r4, #0
+	loadn r3, #notaY            ; endereco do vetor notaY
+	add r3, r3, r1              ; &notaY[slot]
+	loadn r4, #0                ; 0 = slot livre
 	storei r3, r4               ; libera o slot: a mesma nota nao pode ser acertada duas vezes nem virar erro
-	loadn r3, #notaPista
-	add r3, r3, r1
+	loadn r3, #notaPista        ; endereco do vetor notaPista
+	add r3, r3, r1              ; &notaPista[slot]
 	loadi r0, r3                ; r0 = pista da nota
-	call AcendeFaisca
+	call AcendeFaisca           ; faisca no alvo dessa pista
 
 	; Folga de 1 linha para cada lado: PERFEITO vale por 3 frames (195 ms no nivel 5, 66 ms
 	; no 9). Exigir so' a linha 25 daria 65 ms no nivel 5, dificil demais para iniciantes.
-	loadn r4, #24
-	cmp r2, r4
+	loadn r4, #24               ; 24 = comeco da faixa do PERFEITO
+	cmp r2, r4                  ; linha da nota < 24?
 	jle Acertou_quase           ; linha 23
-	loadn r4, #26
-	cmp r2, r4
+	loadn r4, #26               ; 26 = fim da faixa do PERFEITO
+	cmp r2, r4                  ; linha da nota > 26?
 	jgr Acertou_quase           ; linha 27
 	loadn r3, #10               ; PERFEITO: 10 pontos
-	loadn r1, #msgPerfeito
+	loadn r1, #msgPerfeito      ; mensagem PERFEITO!
 	loadn r2, #2560             ; verde-limao
-	jmp Acertou_pontua
+	jmp Acertou_pontua          ; pula a parte do QUASE
 Acertou_quase:
 	loadn r3, #5                ; QUASE: metade, para a precisao valer a pena, mas o combo continua
-	loadn r1, #msgQuase
+	loadn r1, #msgQuase         ; mensagem QUASE
 	loadn r2, #512              ; verde
 Acertou_pontua:
 	call MostraMensagem         ; r1 = mensagem, r2 = cor
 	; Usa o multiplicador de ANTES deste acerto: o 10o acerto seguido ainda vale x1, e o x2
 	; comeca no 11o.
-	load r4, mult
-	mul r3, r3, r4
-	load r4, pontos
-	add r4, r4, r3
-	store pontos, r4
+	load r4, mult               ; multiplicador atual
+	mul r3, r3, r4              ; pontos do acerto x multiplicador
+	load r4, pontos             ; pontuacao atual
+	add r4, r4, r3              ; soma os pontos do acerto
+	store pontos, r4            ; salva a pontuacao
 
 	; combo e recorde de combo
-	load r4, combo
-	inc r4
-	store combo, r4
-	load r3, comboMax
-	cmp r4, r3
+	load r4, combo              ; combo atual
+	inc r4                      ; mais um acerto seguido
+	store combo, r4             ; salva o combo
+	load r3, comboMax           ; recorde de combo
+	cmp r4, r3                  ; o combo novo e' maior?
 	jel Acertou_semRecorde      ; combo <= comboMax: nao e' recorde
-	store comboMax, r4
+	store comboMax, r4          ; novo recorde
 Acertou_semRecorde:
 
 	; multiplicador = 1 + combo / 10, no maximo 4
 	; A cada 10 acertos a recompensa sobe. O limite x4 (30 seguidos) evita que um combo longo
 	; decida tudo e mantem a pontuacao dentro de 16 bits: 40 pontos x 1600 notas = 64000.
-	loadn r3, #10
-	div r4, r4, r3
-	inc r4
-	loadn r3, #4
-	cmp r4, r3
-	jel Acertou_multOk
-	mov r4, r3
+	loadn r3, #10               ; 10 = acertos por nivel de multiplicador
+	div r4, r4, r3              ; combo / 10
+	inc r4                      ; +1: com combo 0 a 9 fica x1
+	loadn r3, #4                ; 4 = multiplicador maximo
+	cmp r4, r3                  ; passou de 4?
+	jel Acertou_multOk          ; nao: valor ja serve
+	mov r4, r3                  ; sim: limita em 4
 Acertou_multOk:
-	store mult, r4
+	store mult, r4              ; salva o multiplicador
 
-	load r4, acertos
-	inc r4
-	store acertos, r4
-	loadn r4, #1
+	load r4, acertos            ; contador de acertos
+	inc r4                      ; mais um
+	store acertos, r4           ; salva: numerador da precisao
+	loadn r4, #1                ; 1 = placar mudou
 	store hudSujo, r4           ; o placar e' redesenhado no proximo frame, nao aqui: a tecla e' tratada mais rapido
 
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; Errou: a nota passou do alvo sem ser acertada.
 ;------------------------------------------------------------------------------
 Errou:
-	push r1
-	loadn r1, #msgErrou
-	call QuebraCombo
-	pop r1
-	rts
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	loadn r1, #msgErrou         ; mensagem ERROU!
+	call QuebraCombo            ; zera o combo e conta erro
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; QuebraCombo: zera o combo e o multiplicador, conta um erro e mostra a
@@ -2634,25 +2645,25 @@ Errou:
 ;   r1 = mensagem
 ;------------------------------------------------------------------------------
 QuebraCombo:
-	push r0
-	push r2
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
 
 	; Erro nao tira pontos: a punicao e' perder o multiplicador e ter que reconstrui-lo.
-	loadn r0, #0
-	store combo, r0
-	loadn r0, #1
+	loadn r0, #0                ; 0
+	store combo, r0             ; combo volta a 0
+	loadn r0, #1                ; 1
 	store mult, r0              ; volta para x1, nao para 0
-	load r0, erros
-	inc r0
-	store erros, r0
-	loadn r0, #1
-	store hudSujo, r0
+	load r0, erros              ; contador de erros
+	inc r0                      ; mais um
+	store erros, r0             ; salva
+	loadn r0, #1                ; 1 = placar mudou
+	store hudSujo, r0           ; o placar sera redesenhado
 	loadn r2, #2304             ; vermelho = erro; os acertos usam tons de verde
-	call MostraMensagem
+	call MostraMensagem         ; escreve a mensagem em vermelho
 
-	pop r2
-	pop r0
-	rts
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; MostraMensagem: escreve uma mensagem de 15 caracteres na linha 28, sobre as
@@ -2661,36 +2672,36 @@ QuebraCombo:
 ;   r1 = mensagem, r2 = cor
 ;------------------------------------------------------------------------------
 MostraMensagem:
-	push r0
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
-	call ApagaMensagem
+	call ApagaMensagem          ; apaga a mensagem anterior antes de escrever
 	loadn r0, #1132             ; linha 28, coluna 12: perto do alvo, onde o jogador ja esta olhando
-	mov r3, r2
-	call ImprimeStrT
+	mov r3, r2                  ; ImprimeStrT recebe a cor em r3
+	call ImprimeStrT            ; escreve a mensagem
 	loadn r3, #12               ; 12 frames (0,8 s no nivel 5): da' para ler; mensagem nova reinicia a contagem
-	store msgTimer, r3
+	store msgTimer, r3          ; inicia a contagem para apagar
 
-	pop r3
-	pop r0
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; ApagaMensagem: restaura o cenario na area da mensagem (linha 28, colunas 12..26).
 ;------------------------------------------------------------------------------
 ApagaMensagem:
-	push r0
-	push r1
-	loadn r0, #1132
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	loadn r0, #1132             ; linha 28, coluna 12 = inicio da mensagem
 	loadn r1, #1147             ; 1132 + 15 caracteres
 ApagaMensagem_laco:
 	call RestauraCenario        ; restaura em vez de escrever espacos: as divisorias das pistas reaparecem
-	inc r0
-	cmp r0, r1
-	jne ApagaMensagem_laco
-	pop r1
-	pop r0
-	rts
+	inc r0                      ; proxima coluna
+	cmp r0, r1                  ; chegou no fim da mensagem?
+	jne ApagaMensagem_laco      ; nao: continua
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; AcendeFaisca: desenha uma faisca no centro do alvo de uma pista (por 4 frames).
@@ -2699,26 +2710,26 @@ ApagaMensagem_laco:
 ;   r0 = pista
 ;------------------------------------------------------------------------------
 AcendeFaisca:
-	push r1
-	push r2
-	push r3
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
 	call RestauraAlvo           ; tira um eventual preenchimento
 	call PosicaoAlvo            ; r1 = posicao, r2 = cor
 	inc r1                      ; centro do alvo: so' 1 dos 3 caracteres muda, e o contorno do alvo continua visivel
 	loadn r3, #17               ; sprite FAISCA
-	add r3, r3, r2
-	outchar r3, r1
+	add r3, r3, r2              ; soma a cor da pista
+	outchar r3, r1              ; desenha a faisca
 
-	loadn r1, #alvoTimer
-	add r1, r1, r0
+	loadn r1, #alvoTimer        ; endereco do vetor alvoTimer
+	add r1, r1, r0              ; &alvoTimer[pista]
 	loadn r2, #4                ; 4 frames (260 ms no nivel 5): um flash curto, que some antes de atrapalhar
-	storei r1, r2
+	storei r1, r2               ; guarda o tempo de vida do efeito
 
-	pop r3
-	pop r2
-	pop r1
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; AcendePressionado: preenche o alvo de uma pista com a cor dela (por 3 frames),
@@ -2726,24 +2737,24 @@ AcendeFaisca:
 ;   r0 = pista
 ;------------------------------------------------------------------------------
 AcendePressionado:
-	push r1
-	push r2
-	push r3
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
 	call PosicaoAlvo            ; r1 = posicao, r2 = cor
 	loadn r3, #18               ; sprites ALVO_CHEIO (18, 19, 20)
-	add r3, r3, r2
-	call Desenha3
+	add r3, r3, r2              ; soma a cor da pista
+	call Desenha3               ; desenha os 3 pedacos do alvo cheio
 
-	loadn r1, #alvoTimer
-	add r1, r1, r0
+	loadn r1, #alvoTimer        ; endereco do vetor alvoTimer
+	add r1, r1, r0              ; &alvoTimer[pista]
 	loadn r2, #3                ; 3 frames, menos que a faisca: e' so' um aviso de que a tecla foi lida
-	storei r1, r2
+	storei r1, r2               ; guarda o tempo de vida do efeito
 
-	pop r3
-	pop r2
-	pop r1
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; PosicaoAlvo: calcula onde fica o alvo de uma pista (linha 25).
@@ -2751,125 +2762,125 @@ AcendePressionado:
 ;   Retorna: r1 = posicao na tela da parte esquerda do alvo, r2 = cor da pista
 ;------------------------------------------------------------------------------
 PosicaoAlvo:
-	loadn r1, #pistaX
-	add r1, r1, r0
-	loadi r1, r1
+	loadn r1, #pistaX           ; tabela com a coluna de cada pista
+	add r1, r1, r0              ; pistaX + pista
+	loadi r1, r1                ; r1 = coluna da pista
 	loadn r2, #1000             ; linha 25 * 40. Alvo perto do fim da tela = mais tempo para ver a nota chegar
-	add r1, r1, r2
-	loadn r2, #pistaCor
-	add r2, r2, r0
-	loadi r2, r2
-	rts
+	add r1, r1, r2              ; r1 = linha 25 + coluna = posicao do alvo
+	loadn r2, #pistaCor         ; tabela com a cor de cada pista
+	add r2, r2, r0              ; pistaCor + pista
+	loadi r2, r2                ; r2 = cor da pista
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; RestauraAlvo: redesenha o alvo vazado de uma pista (3 caracteres da linha 25).
 ;   r0 = pista
 ;------------------------------------------------------------------------------
 RestauraAlvo:
-	push r0
-	push r1
-	push r2
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
 
-	call PosicaoAlvo
-	mov r0, r1
-	call Restaura3
+	call PosicaoAlvo            ; r1 = posicao do alvo
+	mov r0, r1                  ; Restaura3 recebe a posicao em r0
+	call Restaura3              ; redesenha o alvo vazado do cenario
 
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; AtualizaEfeitos: conta o tempo da mensagem e dos efeitos nos alvos (faisca ou
 ; preenchimento) e apaga os que venceram.
 ;------------------------------------------------------------------------------
 AtualizaEfeitos:
-	push r0
-	push r1
-	push r2
-	push r3
-	push r4
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
-	load r0, msgTimer
-	loadn r1, #0
-	cmp r0, r1
+	load r0, msgTimer           ; frames que faltam para apagar a mensagem
+	loadn r1, #0                ; 0 = sem mensagem
+	cmp r0, r1                  ; ha mensagem na tela?
 	jeq AtualizaEfeitos_alvos   ; 0 = nao ha mensagem; decrementar daqui faria o contador sair do zero
-	dec r0
-	store msgTimer, r0
-	jnz AtualizaEfeitos_alvos
-	call ApagaMensagem
+	dec r0                      ; conta um frame
+	store msgTimer, r0          ; salva o contador
+	jnz AtualizaEfeitos_alvos   ; ainda nao chegou a 0: mensagem continua
+	call ApagaMensagem          ; chegou a 0: apaga a mensagem
 
 ; Um contador por pista: acertar duas pistas quase juntas mostra dois efeitos que
 ; somem cada um no seu tempo.
 AtualizaEfeitos_alvos:
 	loadn r0, #0                ; r0 = pista
-	loadn r3, #4
-	loadn r4, #0
+	loadn r3, #4                ; 4 pistas
+	loadn r4, #0                ; 0 = alvo sem efeito
 AtualizaEfeitos_laco:
-	loadn r1, #alvoTimer
-	add r1, r1, r0
-	loadi r2, r1
-	cmp r2, r4
+	loadn r1, #alvoTimer        ; endereco do vetor alvoTimer
+	add r1, r1, r0              ; &alvoTimer[pista]
+	loadi r2, r1                ; frames que faltam para o efeito acabar
+	cmp r2, r4                  ; tem efeito ativo?
 	jeq AtualizaEfeitos_prox    ; alvo desta pista esta normal
-	dec r2
-	storei r1, r2
+	dec r2                      ; conta um frame
+	storei r1, r2               ; salva o contador
 	jnz AtualizaEfeitos_prox    ; ainda nao venceu (STOREI nao altera o flag)
 	call RestauraAlvo           ; venceu: o alvo volta a ser vazado
 AtualizaEfeitos_prox:
-	inc r0
-	cmp r0, r3
-	jne AtualizaEfeitos_laco
+	inc r0                      ; proxima pista
+	cmp r0, r3                  ; ja olhou as 4?
+	jne AtualizaEfeitos_laco    ; nao: continua
 
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; AtualizaHUD: redesenha o placar do painel direito, se algo mudou.
 ;------------------------------------------------------------------------------
 AtualizaHUD:
-	push r0
-	push r1
-	push r2
-	push r3
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
-	load r0, hudSujo
-	loadn r1, #0
-	cmp r0, r1
-	jeq AtualizaHUD_fim
+	load r0, hudSujo            ; 1 = placar mudou desde o ultimo desenho
+	loadn r1, #0                ; 0 = nada mudou
+	cmp r0, r1                  ; mudou alguma coisa?
+	jeq AtualizaHUD_fim         ; nao: nao gasta tempo redesenhando
 	store hudSujo, r1           ; ja vai ser desenhado: baixa o aviso ate' a proxima mudanca
 
 	loadn r3, #2816             ; amarelo
 	loadn r0, #230              ; PONTOS  (linha 5, coluna 30)
-	load r1, pontos
+	load r1, pontos             ; valor = pontuacao
 	loadn r2, #5                ; 5 digitos: o maior valor de 16 bits (65535) cabe
-	call ImprimeNumero
+	call ImprimeNumero          ; escreve os pontos
 	loadn r0, #350              ; COMBO   (linha 8, coluna 30)
-	load r1, combo
+	load r1, combo              ; valor = combo
 	loadn r2, #3                ; 3 digitos: a maior musica tem 948 notas
-	call ImprimeNumero
+	call ImprimeNumero          ; escreve o combo
 	loadn r0, #471              ; MULT    (linha 11, coluna 31, depois do 'X')
-	load r1, mult
-	loadn r2, #1
-	call ImprimeNumero
+	load r1, mult               ; valor = multiplicador
+	loadn r2, #1                ; 1 digito (1 a 4)
+	call ImprimeNumero          ; escreve o multiplicador
 	loadn r0, #590              ; ACERTOS (linha 14, coluna 30)
-	load r1, acertos
-	loadn r2, #3
-	call ImprimeNumero
+	load r1, acertos            ; valor = acertos
+	loadn r2, #3                ; 3 digitos
+	call ImprimeNumero          ; escreve os acertos
 	loadn r0, #710              ; ERROS   (linha 17, coluna 30)
-	load r1, erros
-	loadn r2, #3
-	call ImprimeNumero
+	load r1, erros              ; valor = erros
+	loadn r2, #3                ; 3 digitos
+	call ImprimeNumero          ; escreve os erros
 
 AtualizaHUD_fim:
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; TelaFim: desenha a caixa de resultado sobre o jogo e espera ESPACO.
@@ -2877,65 +2888,65 @@ AtualizaHUD_fim:
 ;   canto superior esquerdo na linha 9, coluna 9.
 ;------------------------------------------------------------------------------
 TelaFim:
-	push r0
-	push r1
-	push r2
-	push r3
-	push r4
-	push r5
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
+	push r5                     ; guarda r5 na pilha: quem chamou nao perde o valor
 
 	; A caixa e' desenhada por cima do jogo, centralizada nas pistas: (40 - 22) / 2 = coluna 9.
 	loadn r0, #369              ; linha 9, coluna 9
-	loadn r1, #fimL00
+	loadn r1, #fimL00           ; endereco da 1a linha da caixa de resultado
 	loadn r2, #11               ; linhas da caixa
 	loadn r3, #0                ; texto em branco
 	loadn r4, #40               ; proxima linha da tela
 	loadn r5, #23               ; proxima string (22 caracteres + \0)
 TelaFim_caixa:
-	call ImprimeStrT
-	add r0, r0, r4
-	add r1, r1, r5
-	dec r2
-	jnz TelaFim_caixa
+	call ImprimeStrT            ; escreve uma linha da caixa
+	add r0, r0, r4              ; desce uma linha na tela
+	add r1, r1, r5              ; vai para a proxima string
+	dec r2                      ; uma linha a menos
+	jnz TelaFim_caixa           ; repete ate as 11 linhas
 
 	loadn r3, #2816             ; numeros em amarelo
 	loadn r0, #543              ; pontos (linha 13, coluna 23)
-	load r1, pontos
-	loadn r2, #5
-	call ImprimeNumero
+	load r1, pontos             ; valor = pontuacao final
+	loadn r2, #5                ; 5 digitos
+	call ImprimeNumero          ; escreve os pontos
 	loadn r0, #581              ; acertos (linha 14, coluna 21)
-	load r1, acertos
-	loadn r2, #3
-	call ImprimeNumero
+	load r1, acertos            ; valor = acertos
+	loadn r2, #3                ; 3 digitos
+	call ImprimeNumero          ; escreve os acertos
 	loadn r0, #585              ; total de notas (linha 14, coluna 25, depois da '/'); r2 continua 3 digitos
-	load r1, totalNotas
-	call ImprimeNumero
+	load r1, totalNotas         ; valor = total de notas
+	call ImprimeNumero          ; escreve o total
 	loadn r0, #625              ; combo maximo (linha 15, coluna 25)
-	load r1, comboMax
-	call ImprimeNumero
+	load r1, comboMax           ; valor = maior combo
+	call ImprimeNumero          ; escreve o combo maximo
 
 	call CalculaPrecisao        ; r1 = precisao em %
 	loadn r0, #664              ; linha 16, coluna 24, antes do '%'; 3 digitos por causa do 100
-	call ImprimeNumero
+	call ImprimeNumero          ; escreve a precisao
 
 	call Conceito               ; r1 = letra do conceito ja com cor
 	loadn r0, #707              ; linha 17, coluna 27: no lugar do '-' do cenario
-	outchar r1, r0
+	outchar r1, r0              ; escreve a letra do conceito
 
 	; So' ESPACO sai: quem ainda esta apertando D F J K no fim da musica nao pula o resultado.
-	loadn r1, #' '
+	loadn r1, #' '              ; so' ESPACO sai desta tela
 TelaFim_espera:
-	inchar r0
-	cmp r0, r1
-	jne TelaFim_espera
+	inchar r0                   ; le o teclado
+	cmp r0, r1                  ; e' ESPACO?
+	jne TelaFim_espera          ; nao: continua esperando
 
-	pop r5
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r5                      ; devolve r5 (ordem inversa dos push)
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; CalculaPrecisao: r1 = acertos * 100 / totalNotas (0 se nao houve notas).
@@ -2945,27 +2956,27 @@ TelaFim_espera:
 ;   a*10 e (a*10 mod t)*10 ficam abaixo de 10*t: cabem ate' 6553 notas.
 ;------------------------------------------------------------------------------
 CalculaPrecisao:
-	push r2
-	push r3
-	push r4
-	load r2, totalNotas
-	loadn r1, #0
-	cmp r2, r1
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
+	load r2, totalNotas         ; r2 = total de notas (t)
+	loadn r1, #0                ; resultado 0 se nao houver notas
+	cmp r2, r1                  ; total e' 0?
 	jeq CalculaPrecisao_fim     ; musica sem notas: evita dividir por zero e mostra 0%
-	loadn r4, #10
-	load r3, acertos
+	loadn r4, #10               ; 10, usado nas duas etapas
+	load r3, acertos            ; r3 = acertos (a)
 	mul r3, r3, r4              ; r3 = a * 10
 	div r1, r3, r2              ; r1 = dezenas da porcentagem
-	mul r1, r1, r4
+	mul r1, r1, r4              ; dezenas x 10
 	mod r3, r3, r2              ; resto
-	mul r3, r3, r4
+	mul r3, r3, r4              ; resto x 10
 	div r3, r3, r2              ; unidades da porcentagem
-	add r1, r1, r3
+	add r1, r1, r3              ; dezenas + unidades = porcentagem
 CalculaPrecisao_fim:
-	pop r4
-	pop r3
-	pop r2
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; Conceito: converte a precisao numa letra.
@@ -2973,40 +2984,40 @@ CalculaPrecisao_fim:
 ;   Retorna: r1 = letra + cor, pronta para OUTCHAR
 ;------------------------------------------------------------------------------
 Conceito:
-	push r2
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
 	call CalculaPrecisao        ; r1 = precisao
 	; O conceito usa a precisao, nao os pontos: assim vale igual para musica curta ou longa.
 	; S em 95% (e nao 100%) perdoa poucas falhas; abaixo de metade das notas e' D.
 	; Do maior para o menor: o primeiro limite atingido e' o conceito certo. QUASE conta como
 	; acerto, e tecla sem nota nao entra na conta.
-	loadn r2, #95
-	cmp r1, r2
-	jeg Conceito_S
-	loadn r2, #85
-	cmp r1, r2
-	jeg Conceito_A
-	loadn r2, #70
-	cmp r1, r2
-	jeg Conceito_B
-	loadn r2, #50
-	cmp r1, r2
-	jeg Conceito_C
+	loadn r2, #95               ; limite do S
+	cmp r1, r2                  ; precisao >= 95?
+	jeg Conceito_S              ; sim: conceito S
+	loadn r2, #85               ; limite do A
+	cmp r1, r2                  ; precisao >= 85?
+	jeg Conceito_A              ; sim: conceito A
+	loadn r2, #70               ; limite do B
+	cmp r1, r2                  ; precisao >= 70?
+	jeg Conceito_B              ; sim: conceito B
+	loadn r2, #50               ; limite do C
+	cmp r1, r2                  ; precisao >= 50?
+	jeg Conceito_C              ; sim: conceito C
 	loadn r1, #2372             ; 'D' (68) + vermelho
-	jmp Conceito_fim
+	jmp Conceito_fim            ; pula os outros conceitos
 Conceito_S:
 	loadn r1, #3411             ; 'S' (83) + rosa
-	jmp Conceito_fim
+	jmp Conceito_fim            ; pula os outros conceitos
 Conceito_A:
 	loadn r1, #2625             ; 'A' (65) + verde-limao
-	jmp Conceito_fim
+	jmp Conceito_fim            ; pula os outros conceitos
 Conceito_B:
 	loadn r1, #3138             ; 'B' (66) + azul
-	jmp Conceito_fim
+	jmp Conceito_fim            ; pula os outros conceitos
 Conceito_C:
 	loadn r1, #2883             ; 'C' (67) + amarelo
 Conceito_fim:
-	pop r2
-	rts
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;==============================================================================
 ; UTILITARIOS DE DESENHO
@@ -3020,23 +3031,23 @@ Conceito_fim:
 ;   Retorna: r2 = palavra final (codigo + cor)
 ;------------------------------------------------------------------------------
 Traduz:
-	push r1
-	push r4
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
-	loadn r1, #traduz
-	add r1, r1, r2
+	loadn r1, #traduz           ; endereco da tabela de traducao
+	add r1, r1, r2              ; traduz + caractere
 	loadi r4, r1                ; r4 = traduz[caractere]
-	loadn r1, #0
-	cmp r4, r1
-	jeq Traduz_texto
+	loadn r1, #0                ; 0 = nao e' sprite
+	cmp r4, r1                  ; o caractere tem traducao?
+	jeq Traduz_texto            ; nao: e' texto comum
 	mov r2, r4                  ; e' sprite: ja vem com codigo e cor
-	jmp Traduz_fim
+	jmp Traduz_fim              ; pula o caso de texto
 Traduz_texto:
 	add r2, r2, r3              ; texto comum: soma a cor padrao
 Traduz_fim:
-	pop r4
-	pop r1
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; ImprimeCenario: desenha uma tela inteira (30 strings de 40 caracteres).
@@ -3044,38 +3055,38 @@ Traduz_fim:
 ;   Cada linha ocupa 41 palavras na memoria por causa do '\0' do fim.
 ;------------------------------------------------------------------------------
 ImprimeCenario:
-	push r0
-	push r1
-	push r2
-	push r4
-	push r5
-	push r6
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
+	push r5                     ; guarda r5 na pilha: quem chamou nao perde o valor
+	push r6                     ; guarda r6 na pilha: quem chamou nao perde o valor
 
 	loadn r0, #0                ; r0 = posicao na tela
-	loadn r4, #40
+	loadn r4, #40               ; 40 caracteres por linha
 	loadn r5, #1200             ; 40 colunas x 30 linhas = fim da tela
 ImprimeCenario_linha:
 	loadn r6, #0                ; r6 = coluna
 ImprimeCenario_coluna:
-	loadi r2, r1
-	call Traduz
-	outchar r2, r0
-	inc r0
-	inc r1
-	inc r6
-	cmp r6, r4
-	jne ImprimeCenario_coluna
+	loadi r2, r1                ; le o caractere do desenho
+	call Traduz                 ; converte em sprite colorido ou texto
+	outchar r2, r0              ; escreve na tela
+	inc r0                      ; proxima posicao da tela
+	inc r1                      ; proximo caractere do desenho
+	inc r6                      ; proxima coluna
+	cmp r6, r4                  ; chegou ao fim da linha?
+	jne ImprimeCenario_coluna   ; nao: continua a linha
 	inc r1                      ; pula o '\0' do fim da linha
-	cmp r0, r5
-	jne ImprimeCenario_linha
+	cmp r0, r5                  ; chegou ao fim da tela?
+	jne ImprimeCenario_linha    ; nao: proxima linha
 
-	pop r6
-	pop r5
-	pop r4
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r6                      ; devolve r6 (ordem inversa dos push)
+	pop r5                      ; devolve r5 (ordem inversa dos push)
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; Desenha3: desenha 3 sprites de codigos seguidos (c, c+1, c+2) em 3 posicoes
@@ -3083,34 +3094,34 @@ ImprimeCenario_coluna:
 ;   r1 = posicao do primeiro, r3 = codigo do primeiro sprite + cor
 ;------------------------------------------------------------------------------
 Desenha3:
-	push r1
-	push r3
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 	; Escrito tres vezes em vez de um laco: roda para cada nota, duas vezes por frame, e o laco
 	; gastaria mais instrucoes controlando a contagem do que desenhando.
-	outchar r3, r1
-	inc r1
-	inc r3
-	outchar r3, r1
-	inc r1
-	inc r3
-	outchar r3, r1
-	pop r3
-	pop r1
-	rts
+	outchar r3, r1              ; pedaco esquerdo
+	inc r1                      ; proxima coluna
+	inc r3                      ; proximo sprite
+	outchar r3, r1              ; pedaco do meio
+	inc r1                      ; proxima coluna
+	inc r3                      ; proximo sprite
+	outchar r3, r1              ; pedaco direito
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; Restaura3: redesenha o cenario em 3 posicoes seguidas (apaga nota ou alvo).
 ;   r0 = posicao da primeira
 ;------------------------------------------------------------------------------
 Restaura3:
-	push r0
-	call RestauraCenario
-	inc r0
-	call RestauraCenario
-	inc r0
-	call RestauraCenario
-	pop r0
-	rts
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	call RestauraCenario        ; redesenha o fundo na 1a posicao
+	inc r0                      ; proxima posicao
+	call RestauraCenario        ; redesenha a 2a
+	inc r0                      ; proxima posicao
+	call RestauraCenario        ; redesenha a 3a
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; RestauraCenario: redesenha o caractere do cenario do jogo numa posicao
@@ -3119,53 +3130,53 @@ Restaura3:
 ;   Endereco do caractere = telaL00 + posicao + linha (cada linha tem um '\0').
 ;------------------------------------------------------------------------------
 RestauraCenario:
-	push r1
-	push r2
-	push r3
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
 
 	; O cenario na memoria e' o "fundo" de referencia: o jogo nunca precisa guardar o que
 	; havia embaixo da nota.
-	loadn r3, #40
+	loadn r3, #40               ; 40 = largura da tela
 	div r1, r0, r3              ; r1 = linha
 	add r1, r1, r0              ; r1 = posicao + linha
-	loadn r3, #telaL00
-	add r1, r1, r3
+	loadn r3, #telaL00          ; endereco do desenho do jogo
+	add r1, r1, r3              ; r1 = endereco do caractere no desenho
 	loadi r2, r1                ; r2 = caractere do cenario
 	loadn r3, #0                ; branco, a mesma cor usada no desenho inicial do cenario
-	call Traduz
-	outchar r2, r0
+	call Traduz                 ; converte em sprite colorido ou texto
+	outchar r2, r0              ; redesenha esse caractere na tela
 
-	pop r3
-	pop r2
-	pop r1
-	rts
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; ImprimeStrT: imprime uma string terminada em '\0', traduzindo os sprites.
 ;   r0 = posicao na tela, r1 = endereco da string, r3 = cor do texto
 ;------------------------------------------------------------------------------
 ImprimeStrT:
-	push r0
-	push r1
-	push r2
-	push r4
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
 
-	loadn r4, #0
+	loadn r4, #0                ; 0 = fim da string
 ImprimeStrT_laco:
-	loadi r2, r1
-	cmp r2, r4
+	loadi r2, r1                ; le o caractere
+	cmp r2, r4                  ; chegou no fim da string?
 	jeq ImprimeStrT_fim         ; chegou no '\0'
-	call Traduz
-	outchar r2, r0
-	inc r0
-	inc r1
-	jmp ImprimeStrT_laco
+	call Traduz                 ; converte em sprite colorido ou texto
+	outchar r2, r0              ; escreve na tela
+	inc r0                      ; proxima posicao da tela
+	inc r1                      ; proximo caractere
+	jmp ImprimeStrT_laco        ; repete ate o fim da string
 ImprimeStrT_fim:
-	pop r4
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
 
 ;------------------------------------------------------------------------------
 ; ImprimeNumero: escreve um numero em decimal com zeros a esquerda.
@@ -3173,35 +3184,35 @@ ImprimeStrT_fim:
 ;   r3 = cor
 ;------------------------------------------------------------------------------
 ImprimeNumero:
-	push r0
-	push r1
-	push r2
-	push r3
-	push r4
-	push r5
+	push r0                     ; guarda r0 na pilha: quem chamou nao perde o valor
+	push r1                     ; guarda r1 na pilha: quem chamou nao perde o valor
+	push r2                     ; guarda r2 na pilha: quem chamou nao perde o valor
+	push r3                     ; guarda r3 na pilha: quem chamou nao perde o valor
+	push r4                     ; guarda r4 na pilha: quem chamou nao perde o valor
+	push r5                     ; guarda r5 na pilha: quem chamou nao perde o valor
 
 	; Somar a cor e o '0' uma vez so', fora do laco, deixa cada digito a uma soma da tela.
-	loadn r4, #'0'
+	loadn r4, #'0'              ; codigo do caractere '0' (48)
 	add r3, r3, r4              ; r3 = cor + '0'
 	; A divisao por 10 entrega as unidades primeiro, entao o numero e' escrito de tras para
 	; frente. A quantidade fixa de digitos (com zeros a esquerda) apaga o valor antigo:
 	; combo 040 -> 000 nao deixa restos.
-	add r0, r0, r2
+	add r0, r0, r2              ; posicao + quantidade de digitos
 	dec r0                      ; comeca pelas unidades (ultimo digito)
-	loadn r4, #10
+	loadn r4, #10               ; 10 = base decimal
 ImprimeNumero_laco:
 	mod r5, r1, r4              ; digito = valor % 10
-	add r5, r5, r3
-	outchar r5, r0
+	add r5, r5, r3              ; soma cor e '0': vira o caractere do digito
+	outchar r5, r0              ; escreve o digito
 	div r1, r1, r4              ; valor = valor / 10
-	dec r0
-	dec r2
-	jnz ImprimeNumero_laco
+	dec r0                      ; uma posicao para a esquerda
+	dec r2                      ; um digito a menos
+	jnz ImprimeNumero_laco      ; repete ate escrever todos
 
-	pop r5
-	pop r4
-	pop r3
-	pop r2
-	pop r1
-	pop r0
-	rts
+	pop r5                      ; devolve r5 (ordem inversa dos push)
+	pop r4                      ; devolve r4 (ordem inversa dos push)
+	pop r3                      ; devolve r3 (ordem inversa dos push)
+	pop r2                      ; devolve r2 (ordem inversa dos push)
+	pop r1                      ; devolve r1 (ordem inversa dos push)
+	pop r0                      ; devolve r0 (ordem inversa dos push)
+	rts                         ; volta para quem chamou
